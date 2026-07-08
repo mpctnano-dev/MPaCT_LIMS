@@ -2,24 +2,39 @@ import { getItems, setItems } from './storage.js';
 
 const SAMPLE_ITEMS = {
   equipment: [
-    { name: 'Transmission Electron Microscope', assetTag: 'MPACT-EQ-001', status: 'Operational', catalogCategory: 'Metrology', location: 'Cleanroom Bay 1', equipmentType: 'Microscope', manufacturer: 'JEOL', model: 'JEM-F200', deliveryDate: '2023-09-12', photo: 'assets/equipment/tem.webp' },
-    { name: 'Cryogenic Test System', assetTag: 'MPACT-EQ-002', status: 'Operational', catalogCategory: 'Electrical', location: 'Lab Room 210', equipmentType: 'Cryostat', manufacturer: 'Montana Instruments', model: 'CryoAdvance 50', deliveryDate: '2022-11-03', photo: 'assets/equipment/cryoadvance-50.webp' },
-    { name: 'Impedance Analyzer', assetTag: 'MPACT-EQ-003', status: 'Stored in Crate', catalogCategory: 'Electrical', location: 'Storage Closet A', equipmentType: 'LCR Analyzer', manufacturer: 'Keysight', model: 'E4990A', deliveryDate: '2024-02-18', photo: 'assets/equipment/impedance-analyzer.webp' },
-    { name: 'Mask Aligner', assetTag: 'MPACT-EQ-004', status: 'Operational', catalogCategory: 'Fabrication', location: 'Cleanroom Bay 2', equipmentType: 'Photolithography', manufacturer: 'SUSS MicroTec', model: 'MA6', deliveryDate: '2021-05-27', photo: 'assets/equipment/mask-aligner.webp' },
-    { name: 'Vector Network Analyzer', assetTag: 'MPACT-EQ-005', status: 'Ordered / In Progress', catalogCategory: 'Electrical', location: 'Lab Room 210', equipmentType: 'Network Analyzer', manufacturer: 'Keysight', model: 'E5063A ENA', deliveryDate: '2026-08-01', photo: 'assets/equipment/vector-network-analyzer.webp' },
+    { name: 'Transmission Electron Microscope', description: '200 kV field-emission TEM for atomic-resolution imaging, electron diffraction, and EDS elemental mapping of thin-film and nanostructured samples.', assetTag: 'MPACT-EQ-001', status: 'Operational', catalogCategory: 'Metrology', location: 'Cleanroom Bay 1', equipmentType: 'Microscope', manufacturer: 'JEOL', model: 'JEM-F200', deliveryDate: '2023-09-12', photo: 'assets/equipment/tem.webp' },
+    { name: 'Cryogenic Test System', description: 'Closed-cycle optical cryostat reaching 3.2 K for low-temperature electrical and optical characterization without a continuous liquid-helium supply.', assetTag: 'MPACT-EQ-002', status: 'Operational', catalogCategory: 'Electrical', location: 'Lab Room 210', equipmentType: 'Cryostat', manufacturer: 'Montana Instruments', model: 'CryoAdvance 50', deliveryDate: '2022-11-03', photo: 'assets/equipment/cryoadvance-50.webp' },
+    { name: 'Impedance Analyzer', description: '20 Hz to 120 MHz precision LCR and impedance analyzer for dielectric, capacitor, and materials characterization.', assetTag: 'MPACT-EQ-003', status: 'Stored in Crate', catalogCategory: 'Electrical', location: 'Storage Closet A', equipmentType: 'LCR Analyzer', manufacturer: 'Keysight', model: 'E4990A', deliveryDate: '2024-02-18', photo: 'assets/equipment/impedance-analyzer.webp' },
+    { name: 'Mask Aligner', description: 'Double-side UV contact mask aligner for photolithography down to roughly 0.5 µm on wafers up to 6 inches.', assetTag: 'MPACT-EQ-004', status: 'Operational', catalogCategory: 'Fabrication', location: 'Cleanroom Bay 2', equipmentType: 'Photolithography', manufacturer: 'SUSS MicroTec', model: 'MA6', deliveryDate: '2021-05-27', photo: 'assets/equipment/mask-aligner.webp' },
+    { name: 'Vector Network Analyzer', description: '2-port 100 kHz to 18 GHz vector network analyzer for S-parameter, impedance, and RF/microwave device characterization.', assetTag: 'MPACT-EQ-005', status: 'Ordered / In Progress', catalogCategory: 'Electrical', location: 'Lab Room 210', equipmentType: 'Network Analyzer', manufacturer: 'Keysight', model: 'E5063A ENA', deliveryDate: '2026-08-01', photo: 'assets/equipment/vector-network-analyzer.webp' },
   ],
   consumable: [
-    { name: 'Nitrile Gloves (M)', quantityOnHand: '18', unit: 'boxes', supplier: 'Fisher Scientific', status: 'Operational' },
-    { name: 'Silicon Wafers 4in', quantityOnHand: '40', unit: 'wafers', supplier: 'University Wafer', status: 'Operational' },
-    { name: 'Isopropyl Alcohol', quantityOnHand: '3', unit: 'gallons', supplier: 'VWR', status: 'Stored in Crate' },
-    { name: 'Liquid Nitrogen', quantityOnHand: '0', unit: 'dewars', supplier: 'Airgas', status: 'Ordered / In Progress' },
+    { name: 'Nitrile Gloves (M)', description: 'Powder-free medium nitrile gloves for cleanroom sample handling.', quantityOnHand: '18', unit: 'boxes', supplier: 'Fisher Scientific', status: 'Operational' },
+    { name: 'Silicon Wafers 4in', description: 'Prime-grade 100 mm single-side-polished silicon wafers, <100> orientation.', quantityOnHand: '40', unit: 'wafers', supplier: 'University Wafer', status: 'Operational' },
+    { name: 'Isopropyl Alcohol', description: 'Semiconductor-grade IPA for wafer and tool cleaning.', quantityOnHand: '3', unit: 'gallons', supplier: 'VWR', status: 'Stored in Crate' },
+    { name: 'Liquid Nitrogen', description: 'Bulk LN2 dewars for cryostat cooldown and cold traps.', quantityOnHand: '0', unit: 'dewars', supplier: 'Airgas', status: 'Ordered / In Progress' },
   ],
   accessory: [
-    { name: 'TEM Sample Holder', manufacturer: 'JEOL', model: 'EM-21311HTR', status: 'Operational' },
-    { name: 'Probe Station Tips', manufacturer: 'Keysight', model: 'PS-08', status: 'Operational' },
-    { name: 'Cryostat Vacuum Pump', manufacturer: 'Pfeiffer', model: 'HiCube 80', status: 'Stored in Crate' },
+    { name: 'TEM Sample Holder', description: 'Single-tilt heating holder for in-situ TEM experiments up to 1000 °C.', manufacturer: 'JEOL', model: 'EM-21311HTR', status: 'Operational' },
+    { name: 'Probe Station Tips', description: 'Tungsten micro-probe tips for on-wafer electrical contact.', manufacturer: 'Keysight', model: 'PS-08', status: 'Operational' },
+    { name: 'Cryostat Vacuum Pump', description: 'Turbomolecular pumping station for cryostat vacuum-jacket evacuation.', manufacturer: 'Pfeiffer', model: 'HiCube 80', status: 'Stored in Crate' },
   ],
 };
+
+// Demo relationships so a freshly seeded item view shows populated Consumables
+// and Accessories sections. Declared one-directional and by name; seedSampleLinks
+// resolves names to ids and mirrors each link, matching syncLinks' invariant.
+const SAMPLE_LINKS = [
+  ['equipment', 'Transmission Electron Microscope', 'accessory', 'TEM Sample Holder'],
+  ['equipment', 'Transmission Electron Microscope', 'consumable', 'Silicon Wafers 4in'],
+  ['equipment', 'Transmission Electron Microscope', 'consumable', 'Nitrile Gloves (M)'],
+  ['equipment', 'Cryogenic Test System', 'accessory', 'Cryostat Vacuum Pump'],
+  ['equipment', 'Cryogenic Test System', 'consumable', 'Liquid Nitrogen'],
+  ['equipment', 'Mask Aligner', 'consumable', 'Isopropyl Alcohol'],
+  ['equipment', 'Mask Aligner', 'consumable', 'Silicon Wafers 4in'],
+  ['equipment', 'Vector Network Analyzer', 'accessory', 'Probe Station Tips'],
+  ['equipment', 'Impedance Analyzer', 'accessory', 'Probe Station Tips'],
+];
 
 // Demo content for presenting the app with data already on screen. Mirrors
 // ensureFieldsSeeded's "only fill in if nothing's there yet" behavior in
@@ -27,6 +42,7 @@ const SAMPLE_ITEMS = {
 export function ensureItemsSeeded() {
   const items = getItems();
   let changed = false;
+  let freshCategories = 0;
 
   for (const category of Object.keys(SAMPLE_ITEMS)) {
     items[category] = items[category] ?? [];
@@ -38,6 +54,7 @@ export function ensureItemsSeeded() {
         links: [],
       }));
       changed = true;
+      freshCategories += 1;
       continue;
     }
 
@@ -51,8 +68,25 @@ export function ensureItemsSeeded() {
     });
   }
 
+  // Only on a clean first install (every category was empty), so re-linking or
+  // unlinking later is never silently undone on the next reload.
+  if (freshCategories === Object.keys(SAMPLE_ITEMS).length) {
+    seedSampleLinks(items);
+  }
+
   if (changed) {
     setItems(items);
+  }
+}
+
+function seedSampleLinks(items) {
+  const findByName = (category, name) => items[category].find((item) => item.values.name === name);
+  for (const [aCat, aName, bCat, bName] of SAMPLE_LINKS) {
+    const a = findByName(aCat, aName);
+    const b = findByName(bCat, bName);
+    if (!a || !b) continue;
+    a.links = dedupeLinks([...a.links, { id: b.id, category: bCat }]);
+    b.links = dedupeLinks([...b.links, { id: a.id, category: aCat }]);
   }
 }
 
@@ -62,6 +96,16 @@ export function getItemsForCategory(category) {
 
 export function getItem(category, id) {
   return getItemsForCategory(category).find((item) => item.id === id);
+}
+
+// Row height is stored on the row itself so a resized row persists without
+// introducing a new storage key.
+export function setItemRowHeight(category, id, rowHeight) {
+  const items = getItems();
+  items[category] = (items[category] ?? []).map((item) =>
+    item.id === id ? { ...item, rowHeight } : item
+  );
+  setItems(items);
 }
 
 // De-duplicates a links array by (id, category) pair. The same two items

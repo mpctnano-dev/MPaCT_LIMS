@@ -42,19 +42,32 @@
 
 .table-scroll {
   overflow-x: auto;
-  margin: 0 var(--space-lg);
+  margin: 0 var(--space-lg) var(--space-lg);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
 }
 
+/* Fixed layout + max-content width make columns hold the width set on each
+   <th>, so a wide field set overflows the container and scrolls sideways
+   instead of every column being squeezed to fit. */
 .item-table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
 }
 
 .item-table th,
 .item-table td {
+  position: relative;
   text-align: left;
+  vertical-align: top;
   padding: var(--space-sm) var(--space-md);
+  border-right: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* Column headers stay put while the body scrolls horizontally under a wide
@@ -70,6 +83,55 @@
 
 .item-table thead th:active {
   cursor: grabbing;
+}
+
+.th-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Grab zones for resizing: the right edge of a header sets column width, the
+   bottom edge of the first cell in a row sets row height. Kept faint until
+   hovered so the grid doesn't look busy. */
+.col-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 9px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 2;
+}
+
+.col-resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 3px;
+  width: 2px;
+  height: 100%;
+  background: transparent;
+}
+
+.item-table thead th:hover .col-resize::after,
+.col-resize:hover::after {
+  background: var(--color-secondary-blue);
+}
+
+.row-resize {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 7px;
+  cursor: row-resize;
+  z-index: 2;
+}
+
+.item-table tbody tr:hover .row-resize {
+  background: var(--color-secondary-blue-light);
+  opacity: 0.5;
 }
 
 .item-table tbody tr {
@@ -120,16 +182,13 @@
   border: 1px solid var(--color-border);
 }
 
+/* Full-screen so an item reads like its own page rather than a modal card
+   floating over the table. */
 .popup-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
   z-index: 100;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding: var(--space-lg);
-  overflow-y: auto;
+  background: var(--color-bg);
 }
 
 /* Author rules beat the UA stylesheet's [hidden]{display:none} regardless
@@ -140,27 +199,71 @@
 }
 
 .popup {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   background: var(--color-bg);
-  width: min(720px, 100%);
-  border-radius: 8px;
-  padding: var(--space-lg);
 }
 
 .popup-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--space-lg);
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.popup-header .btn-icon {
+  color: #FFFFFF;
 }
 
 .popup-header h2 {
   margin: 0;
   flex: 1;
   text-align: center;
+  font-size: 1.15rem;
+}
+
+.popup-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-xl) var(--space-lg);
+}
+
+/* The template column: a readable width centered on the page, so a full-screen
+   item form doesn't stretch inputs across an ultrawide monitor. */
+#popup-form {
+  width: min(780px, 100%);
+  margin: 0 auto;
 }
 
 .form-field {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
   margin-bottom: var(--space-md);
+}
+
+.field-drag {
+  flex: none;
+  margin-top: 1.9rem;
+  padding: 0 var(--space-xs);
+  color: var(--color-secondary-grey);
+  cursor: grab;
+  line-height: 1;
+  user-select: none;
+}
+
+.field-drag:active {
+  cursor: grabbing;
+}
+
+.field-control {
+  flex: 1;
+  min-width: 0;
 }
 
 .form-field input,
@@ -171,6 +274,12 @@
   border-radius: 4px;
   background: var(--color-bg);
   color: var(--color-text);
+}
+
+.popup-save {
+  width: 100%;
+  padding: var(--space-md);
+  margin-top: var(--space-md);
 }
 
 .image-preview {
@@ -247,4 +356,289 @@
   cursor: pointer;
   font-size: 0.9rem;
   line-height: 1;
+}
+
+.link-search {
+  position: relative;
+  margin-top: var(--space-md);
+}
+
+.link-search input {
+  width: 100%;
+  padding: var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.link-search-results {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  z-index: 3;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.link-search-results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  cursor: pointer;
+}
+
+.link-search-results li.active,
+.link-search-results li:hover {
+  background: var(--color-surface);
+}
+
+.link-badge {
+  flex: none;
+  font-size: 0.72rem;
+  padding: 1px var(--space-sm);
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+
+.form-field textarea {
+  width: 100%;
+  padding: var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  resize: vertical;
+}
+
+/* ---- Item view (read-only description page) ---- */
+
+.item-view {
+  width: min(900px, 100%);
+  margin: 0 auto;
+  padding-bottom: var(--space-2xl);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  gap: var(--space-2xl);
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: var(--space-lg);
+  }
+}
+
+.hero-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.hero-photo-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 4.5rem;
+  font-weight: 700;
+  color: var(--color-border-strong);
+}
+
+.hero-body {
+  padding-top: var(--space-xs);
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-sm);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-link);
+}
+
+.eyebrow .dot {
+  color: var(--color-text-muted);
+  margin: 0 4px;
+}
+
+.hero-title {
+  margin: 0;
+  font-size: 2rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.hero-status {
+  margin-top: var(--space-md);
+}
+
+.hero-description {
+  margin: var(--space-lg) 0 0;
+  font-size: 1.02rem;
+  line-height: 1.65;
+  color: var(--color-text-muted);
+  max-width: 58ch;
+}
+
+.hero-actions {
+  margin-top: var(--space-xl);
+}
+
+.hero-actions .btn {
+  padding: var(--space-sm) var(--space-xl);
+}
+
+/* Section rhythm: generous top space and a hairline rule, so Specifications,
+   Consumables and Accessories read as distinct blocks rather than a wall. */
+.view-section {
+  margin-top: var(--space-2xl);
+}
+
+.view-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-md);
+  padding-bottom: var(--space-sm);
+  border-bottom: 2px solid var(--color-border);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.view-section-title .count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.view-empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* Specifications as a two-column spec sheet: muted label, real value, hairline
+   between rows. No boxes, no gap-border trick. */
+.spec-list {
+  margin: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.spec-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 240px) 1fr;
+  gap: var(--space-md);
+  padding: var(--space-md) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+@media (max-width: 560px) {
+  .spec-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+.spec-row dt {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.spec-row dd {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.link-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--space-md);
+}
+
+/* Card is a real <button> so linked items are keyboard-reachable; reset the
+   button chrome and lay it out as a vertical media card. */
+.link-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.link-card:hover,
+.link-card:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--color-link);
+  box-shadow: var(--shadow-md);
+}
+
+.link-card-media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.link-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.link-card-initial {
+  font-size: 2.6rem;
+  font-weight: 700;
+  color: var(--color-border-strong);
+}
+
+.link-card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+}
+
+.link-card-name {
+  font-weight: 600;
+  line-height: 1.35;
 }

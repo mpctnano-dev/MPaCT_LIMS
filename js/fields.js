@@ -16,6 +16,7 @@ const DEFAULT_FIELDS = {
   equipment: [
     { key: 'photo', label: 'Photo', kind: 'image', showOnHome: true },
     { key: 'name', label: 'Equipment Name', kind: 'text', showOnHome: true },
+    { key: 'description', label: 'Description', kind: 'text', showOnHome: false },
     { key: 'assetTag', label: 'Asset Tag', kind: 'text', showOnHome: true },
     { key: 'status', label: 'Status', kind: 'status', showOnHome: true, options: STATUS_OPTIONS },
     { key: 'catalogCategory', label: 'Catalog Category', kind: 'text', showOnHome: true },
@@ -27,6 +28,7 @@ const DEFAULT_FIELDS = {
   ],
   consumable: [
     { key: 'name', label: 'Name', kind: 'text', showOnHome: true },
+    { key: 'description', label: 'Description', kind: 'text', showOnHome: false },
     { key: 'quantityOnHand', label: 'Quantity on Hand', kind: 'number', showOnHome: true },
     { key: 'unit', label: 'Unit', kind: 'text', showOnHome: true },
     { key: 'supplier', label: 'Supplier', kind: 'text', showOnHome: true },
@@ -35,6 +37,7 @@ const DEFAULT_FIELDS = {
   ],
   accessory: [
     { key: 'name', label: 'Name', kind: 'text', showOnHome: true },
+    { key: 'description', label: 'Description', kind: 'text', showOnHome: false },
     { key: 'manufacturer', label: 'Manufacturer', kind: 'text', showOnHome: true },
     { key: 'model', label: 'Model', kind: 'text', showOnHome: true },
     { key: 'status', label: 'Status', kind: 'status', showOnHome: true, options: STATUS_OPTIONS },
@@ -142,6 +145,16 @@ export function setFieldShowOnHome(category, fieldId, showOnHome) {
   const fields = getFields();
   fields[category] = fields[category].map((field) =>
     field.id === fieldId ? { ...field, showOnHome } : field
+  );
+  setFields(fields);
+}
+
+// Column width is a property of the field, not a separate view-state store,
+// so a resized home column survives reload without a fourth localStorage key.
+export function setFieldWidth(category, fieldId, width) {
+  const fields = getFields();
+  fields[category] = fields[category].map((field) =>
+    field.id === fieldId ? { ...field, width } : field
   );
   setFields(fields);
 }

@@ -1,6 +1,11 @@
 import { initTheme, toggleTheme } from './theme.js';
-import { ensureFieldsSeeded, getFieldsForCategory, addField, setFieldShowOnHome, reorderFields } from './fields.js';
-import { getItemsForCategory, getItem, saveItem, dedupeLinks, ensureItemsSeeded } from './items.js';
+import { ensureFieldsSeeded, getFieldsForCategory, addField, setFieldShowOnHome, reorderFields, setFieldWidth } from './fields.js';
+import { getItemsForCategory, getItem, saveItem, dedupeLinks, ensureItemsSeeded, setItemRowHeight } from './items.js';
+
+const DEFAULT_COLUMN_WIDTH = 168;
+const MIN_COLUMN_WIDTH = 64;
+const MIN_ROW_HEIGHT = 36;
+const LINKABLE_CATEGORIES = ['equipment', 'consumable', 'accessory'];
 
 const themeToggle = document.getElementById('theme-toggle');
 syncThemeButton(initTheme());
@@ -88,31 +93,98 @@ export function renderTable(category) {
     .map(
       (f) => {
         const label = escapeHtml(f.label);
+        const width = Number(f.width) > 0 ? Number(f.width) : DEFAULT_COLUMN_WIDTH;
         const ariaLabel = escapeAttribute(
-          `${f.label} column. Drag, or focus and press Alt+Arrow keys, to reorder.`
+          `${f.label} column. Drag, or focus and press Alt+Arrow keys, to reorder. Drag the right edge to resize.`
         );
-        return `<th draggable="true" tabindex="0" data-field-id="${escapeAttribute(f.id)}" aria-label="${ariaLabel}">${label}</th>`;
+        return `<th draggable="true" tabindex="0" data-field-id="${escapeAttribute(f.id)}" style="width:${width}px" aria-label="${ariaLabel}"><span class="th-label">${label}</span><span class="col-resize" data-resize-field="${escapeAttribute(f.id)}" role="separator" aria-hidden="true"></span></th>`;
       }
     )
     .join('')}</tr>`;
   wireHeaderReorder(category, columns);
+  wireColumnResize(category);
 
   const tbody = document.querySelector('#item-table tbody');
   tbody.innerHTML = items
     .map((item) => {
-      const cells = columns.map((f) => `<td>${renderCell(f, item.values[f.key], item)}</td>`).join('');
+      const cells = columns
+        .map((f, index) => {
+          const handle = index === 0
+            ? `<span class="row-resize" data-resize-row="${escapeAttribute(item.id)}" aria-hidden="true"></span>`
+            : '';
+          return `<td>${renderCell(f, item.values[f.key], item)}${handle}</td>`;
+        })
+        .join('');
       const rowLabel = item.values.name || item.values[columns[0]?.key] || categoryLabel(category);
-      return `<tr tabindex="0" role="button" aria-label="Open ${escapeAttribute(rowLabel)}" data-item-id="${escapeAttribute(item.id)}">${cells}</tr>`;
+      const height = Number(item.rowHeight) > 0 ? ` style="height:${Number(item.rowHeight)}px"` : '';
+      return `<tr tabindex="0" role="button" aria-label="Open ${escapeAttribute(rowLabel)}" data-item-id="${escapeAttribute(item.id)}"${height}>${cells}</tr>`;
     })
     .join('');
 
   tbody.querySelectorAll('tr').forEach((row) => {
-    const openRow = () => openPopup(category, row.dataset.itemId, row);
-    row.addEventListener('click', openRow);
+    const openRow = () => openForView(category, row.dataset.itemId, { trigger: row });
+    row.addEventListener('click', (event) => {
+      if (event.target.closest('.row-resize')) return;
+      openRow();
+    });
     row.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
       openRow();
+    });
+  });
+  wireRowResize(category);
+}
+
+// Drag a header's right edge to set that column's width; drag a row's bottom
+// edge to set its height. Both write live inline styles during the drag (no
+// re-render, so it stays smooth) and persist once on release.
+function wireColumnResize(category) {
+  document.querySelectorAll('#item-table .col-resize').forEach((handle) => {
+    handle.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const th = handle.closest('th');
+      const fieldId = handle.dataset.resizeField;
+      const startX = event.clientX;
+      const startWidth = th.getBoundingClientRect().width;
+
+      const onMove = (moveEvent) => {
+        const width = Math.max(MIN_COLUMN_WIDTH, Math.round(startWidth + moveEvent.clientX - startX));
+        th.style.width = `${width}px`;
+      };
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        setFieldWidth(category, fieldId, parseInt(th.style.width, 10));
+      };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+  });
+}
+
+function wireRowResize(category) {
+  document.querySelectorAll('#item-table .row-resize').forEach((handle) => {
+    handle.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const row = handle.closest('tr');
+      const itemId = handle.dataset.resizeRow;
+      const startY = event.clientY;
+      const startHeight = row.getBoundingClientRect().height;
+
+      const onMove = (moveEvent) => {
+        const height = Math.max(MIN_ROW_HEIGHT, Math.round(startHeight + moveEvent.clientY - startY));
+        row.style.height = `${height}px`;
+      };
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        setItemRowHeight(category, itemId, parseInt(row.style.height, 10));
+      };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
     });
   });
 }
@@ -172,32 +244,88 @@ renderTable(state.currentCategory);
 
 const overlay = document.getElementById('popup-overlay');
 const popupForm = document.getElementById('popup-form');
+const itemView = document.getElementById('item-view');
 const popupTitle = document.getElementById('popup-title');
+const popupBack = document.getElementById('popup-back');
 
 let editingItemId = null;
 let editingCategory = null;
 let currentLinks = [];
 let lastFocusedElement = null;
+let popupMode = null;
+let viewHistory = [];
 
-function openPopup(category, itemId, trigger = document.activeElement) {
-  lastFocusedElement = trigger;
+// Opening from the table starts a fresh view; opening from a linked card
+// navigates deeper and pushes the current item so Back can return to it.
+function openForView(category, itemId, { pushCurrent = false, trigger } = {}) {
+  const item = getItem(category, itemId);
+  if (!item) return;
+  if (overlay.hidden) {
+    lastFocusedElement = trigger ?? document.activeElement;
+    viewHistory = [];
+  } else if (pushCurrent && editingItemId) {
+    viewHistory.push({ category: editingCategory, id: editingItemId });
+  }
+  popupMode = 'view';
+  editingCategory = category;
+  editingItemId = itemId;
+  popupTitle.textContent = item.values.name || categoryLabel(category);
+  renderItemView(category, item);
+  popupForm.hidden = true;
+  itemView.hidden = false;
+  overlay.hidden = false;
+  syncBackButton();
+  overlay.querySelector('.popup-body').scrollTop = 0;
+  requestAnimationFrame(() => itemView.querySelector('button, a')?.focus());
+}
+
+function openForEdit(category, itemId, { trigger } = {}) {
+  if (overlay.hidden) lastFocusedElement = trigger ?? document.activeElement;
+  popupMode = 'edit';
   editingCategory = category;
   editingItemId = itemId ?? null;
   const item = editingItemId ? getItem(category, editingItemId) : null;
-
   popupTitle.textContent = item ? `Edit ${item.values.name ?? ''}` : `Add ${categoryLabel(category)}`;
   renderPopupForm(category, item);
+  itemView.hidden = true;
+  popupForm.hidden = false;
   overlay.hidden = false;
+  syncBackButton();
   requestAnimationFrame(() => {
-    popupForm.querySelector('input, select, button')?.focus();
+    popupForm.querySelector('input, select, textarea, button')?.focus();
   });
+}
+
+// Back cancels an edit back to the item, steps back through viewed items, or
+// closes when there is nowhere left to return to.
+function goBack() {
+  if (popupMode === 'edit' && editingItemId) {
+    openForView(editingCategory, editingItemId);
+    return;
+  }
+  const prev = viewHistory.pop();
+  if (prev) {
+    openForView(prev.category, prev.id);
+    return;
+  }
+  closePopup();
+}
+
+function syncBackButton() {
+  const canReturn = (popupMode === 'edit' && editingItemId) || viewHistory.length > 0;
+  popupBack.setAttribute('aria-label', canReturn ? 'Back' : 'Close');
 }
 
 function closePopup() {
   overlay.hidden = true;
   popupForm.innerHTML = '';
+  itemView.innerHTML = '';
+  popupForm.hidden = true;
+  itemView.hidden = true;
   editingItemId = null;
   editingCategory = null;
+  popupMode = null;
+  viewHistory = [];
   if (lastFocusedElement?.isConnected) {
     lastFocusedElement.focus();
   }
@@ -208,17 +336,151 @@ function categoryLabel(category) {
   return { equipment: 'Equipment', consumable: 'Consumable', accessory: 'Accessory' }[category];
 }
 
+const LINK_SECTION_TITLE = {
+  consumable: 'Consumables',
+  accessory: 'Accessories',
+  equipment: 'Related Equipment',
+};
+
+// The read-only "description page": a hero (photo, name, status, description,
+// quick-stats), a Specifications list, then a separate card grid per linked
+// category. Photo/name/status/description are pulled out of the field list so
+// they render in the hero and aren't repeated in Specifications.
+function renderItemView(category, item) {
+  const fields = getFieldsForCategory(category);
+  const photoField = fields.find((f) => f.kind === 'image');
+  const statusField = fields.find((f) => f.kind === 'status');
+  const photo = photoField ? imageSrc(item.values[photoField.key]) : '';
+  const status = statusField ? item.values[statusField.key] : '';
+  const description = item.values.description ?? '';
+
+  const eyebrow = [categoryLabel(category), item.values.catalogCategory]
+    .filter(Boolean)
+    .map(escapeHtml)
+    .join(' <span class="dot">·</span> ');
+
+  const specFields = fields.filter(
+    (f) => f.kind !== 'image'
+      && !['name', 'status', 'description'].includes(f.key)
+      && item.values[f.key] != null && item.values[f.key] !== ''
+  );
+
+  const heroMedia = photo
+    ? `<img class="hero-photo" src="${escapeAttribute(photo)}" alt="${escapeAttribute(`${item.values.name ?? ''} photo`)}">`
+    : `<div class="hero-photo hero-photo-empty" aria-hidden="true">${escapeHtml((item.values.name ?? '?').charAt(0).toUpperCase())}</div>`;
+
+  const statusBadge = status ? statusBadgeHtml(status) : '';
+
+  const linksByCat = groupLinks(item.links);
+  const linkSections = ['consumable', 'accessory', 'equipment']
+    .filter((cat) => (linksByCat[cat] ?? []).length > 0)
+    .map((cat) => linkSectionHtml(cat, linksByCat[cat]))
+    .join('');
+
+  itemView.innerHTML = `
+    <header class="hero">
+      <div class="hero-media">${heroMedia}</div>
+      <div class="hero-body">
+        ${eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : ''}
+        <h2 class="hero-title">${escapeHtml(item.values.name ?? categoryLabel(category))}</h2>
+        ${statusBadge ? `<div class="hero-status">${statusBadge}</div>` : ''}
+        ${description ? `<p class="hero-description">${escapeHtml(description)}</p>` : ''}
+        <div class="hero-actions">
+          <button type="button" class="btn btn-primary" id="view-edit-btn">Edit item</button>
+        </div>
+      </div>
+    </header>
+    ${specFields.length ? `
+      <section class="view-section">
+        <h3 class="view-section-title">Specifications</h3>
+        <dl class="spec-list">
+          ${specFields.map((f) => `<div class="spec-row"><dt>${escapeHtml(f.label)}</dt><dd>${renderCell(f, item.values[f.key], item)}</dd></div>`).join('')}
+        </dl>
+      </section>` : ''}
+    ${linkSections || `<section class="view-section"><p class="view-empty">No consumables or accessories linked yet — open <strong>Edit item</strong> to attach some.</p></section>`}
+  `;
+
+  document.getElementById('view-edit-btn').addEventListener('click', (event) => {
+    openForEdit(category, item.id, { trigger: event.currentTarget });
+  });
+
+  itemView.querySelectorAll('.link-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      openForView(card.dataset.category, card.dataset.id, { pushCurrent: true, trigger: card });
+    });
+  });
+}
+
+function statusBadgeHtml(status) {
+  const className = STATUS_CLASS_BY_VALUE.get(status) ?? 'status-badge-default';
+  return `<span class="status-badge ${className}">${escapeHtml(status)}</span>`;
+}
+
+// Groups an item's links by category, resolving each to the live item and
+// silently dropping links whose target has since been deleted.
+function groupLinks(links) {
+  const grouped = {};
+  for (const link of links ?? []) {
+    const target = getItem(link.category, link.id);
+    if (!target) continue;
+    (grouped[link.category] ??= []).push(target);
+  }
+  return grouped;
+}
+
+function linkSectionHtml(cat, items) {
+  const cards = items.map((item) => linkCardHtml(cat, item)).join('');
+  return `<section class="view-section">
+    <h3 class="view-section-title">${LINK_SECTION_TITLE[cat]}<span class="count">${items.length}</span></h3>
+    <div class="link-grid">${cards}</div>
+  </section>`;
+}
+
+function linkCardHtml(cat, item) {
+  const fields = getFieldsForCategory(cat);
+  const photoField = fields.find((f) => f.kind === 'image');
+  const statusField = fields.find((f) => f.kind === 'status');
+  const photo = photoField ? imageSrc(item.values[photoField.key]) : '';
+  const status = statusField ? item.values[statusField.key] : '';
+  const name = item.values.name ?? '(unnamed)';
+  const media = photo
+    ? `<img src="${escapeAttribute(photo)}" alt="" loading="lazy">`
+    : `<span class="link-card-initial" aria-hidden="true">${escapeHtml(name.charAt(0).toUpperCase())}</span>`;
+  return `<button type="button" class="link-card" data-category="${escapeAttribute(cat)}" data-id="${escapeAttribute(item.id)}" aria-label="${escapeAttribute(`Open ${name}`)}">
+    <span class="link-card-media">${media}</span>
+    <span class="link-card-body">
+      <span class="link-card-name">${escapeHtml(name)}</span>
+      ${status ? statusBadgeHtml(status) : ''}
+    </span>
+  </button>`;
+}
+
 function renderPopupForm(category, item) {
   currentLinks = item?.links ? [...item.links] : [];
 
   const fields = getFieldsForCategory(category);
-  popupForm.innerHTML = fields.map((field) => fieldInputHtml(field, item?.values[field.key])).join('')
+  popupForm.innerHTML = `<div id="popup-fields" class="popup-fields">`
+    + fields.map((field) => fieldInputHtml(field, item?.values[field.key])).join('')
+    + `</div>`
     + linkedItemsHtml()
     + addFieldRowHtml()
-    + '<button type="submit" class="btn btn-primary">Save</button>';
+    + '<button type="submit" class="btn btn-primary popup-save">Save</button>';
 
+  wirePopupReorder(category);
   wireLinkedItemsSection(category, item?.id);
   wireAddFieldSection(category, item);
+}
+
+// The drag handle — not the whole row — carries draggable so dragging inside
+// an input to select text doesn't start a field reorder. Order is read back
+// from the DOM after a move, so the popup form and home table columns stay in
+// lockstep through the same reorderFields() the table header uses.
+function fieldRowHtml(field, controlHtml) {
+  const label = escapeHtml(field.label);
+  return `<div class="form-field" data-field-id="${escapeAttribute(field.id)}">
+    <span class="field-drag" draggable="true" tabindex="0" role="button" aria-label="${escapeAttribute(`Reorder ${field.label}. Drag, or press Alt+Up/Down.`)}">⠿</span>
+    <div class="field-control">${controlHtml}</div>
+  </div>`;
 }
 
 function fieldInputHtml(field, value) {
@@ -232,20 +494,67 @@ function fieldInputHtml(field, value) {
         return `<option value="${escapeAttribute(opt.value)}"${selected}>${escapeHtml(opt.value)}</option>`;
       })
       .join('');
-    return `<div class="form-field"><label for="${escapedId}">${escapedLabel}</label>
-      <select id="${escapedId}" name="${escapeAttribute(field.key)}"><option value="">-</option>${options}</select></div>`;
+    return fieldRowHtml(field, `<label for="${escapedId}">${escapedLabel}</label>
+      <select id="${escapedId}" name="${escapeAttribute(field.key)}"><option value="">-</option>${options}</select>`);
   }
   if (field.kind === 'image') {
     const safeSrc = imageSrc(value);
     const preview = safeSrc
       ? `<img class="image-preview" src="${escapeAttribute(safeSrc)}" alt="${escapeAttribute(`${field.label} preview`)}" width="100">`
       : '';
-    return `<div class="form-field"><label for="${escapedId}">${escapedLabel}</label>
-      ${preview}<input id="${escapedId}" name="${escapeAttribute(field.key)}" type="file" accept="image/*" data-image-field="true"></div>`;
+    return fieldRowHtml(field, `<label for="${escapedId}">${escapedLabel}</label>
+      ${preview}<input id="${escapedId}" name="${escapeAttribute(field.key)}" type="file" accept="image/*" data-image-field="true">`);
+  }
+  if (field.key === 'description') {
+    return fieldRowHtml(field, `<label for="${escapedId}">${escapedLabel}</label>
+      <textarea id="${escapedId}" name="${escapeAttribute(field.key)}" rows="4">${escapeHtml(value ?? '')}</textarea>`);
   }
   const inputType = { text: 'text', number: 'number', date: 'date' }[field.kind] ?? 'text';
-  return `<div class="form-field"><label for="${escapedId}">${escapedLabel}</label>
-    <input id="${escapedId}" name="${escapeAttribute(field.key)}" type="${inputType}" value="${escapeAttribute(value ?? '')}"></div>`;
+  return fieldRowHtml(field, `<label for="${escapedId}">${escapedLabel}</label>
+    <input id="${escapedId}" name="${escapeAttribute(field.key)}" type="${inputType}" value="${escapeAttribute(value ?? '')}">`);
+}
+
+// Reorders live DOM nodes rather than re-rendering, so a field the user has
+// typed into but not yet saved keeps its value while being moved. Persisting
+// reads the resulting DOM order and hands it to reorderFields(), which also
+// drives the home table's column order.
+function wirePopupReorder(category) {
+  const container = document.getElementById('popup-fields');
+  let draggedRow = null;
+
+  function persistOrder() {
+    const order = [...container.querySelectorAll('.form-field')].map((row) => row.dataset.fieldId);
+    reorderFields(category, order);
+    renderTable(state.currentCategory);
+  }
+
+  container.querySelectorAll('.form-field').forEach((row) => {
+    const handle = row.querySelector('.field-drag');
+
+    handle.addEventListener('dragstart', (event) => {
+      draggedRow = row;
+      event.dataTransfer.effectAllowed = 'move';
+    });
+    row.addEventListener('dragover', (event) => event.preventDefault());
+    row.addEventListener('drop', (event) => {
+      event.preventDefault();
+      if (!draggedRow || draggedRow === row) return;
+      const rows = [...container.querySelectorAll('.form-field')];
+      const insertBefore = rows.indexOf(draggedRow) > rows.indexOf(row);
+      container.insertBefore(draggedRow, insertBefore ? row : row.nextSibling);
+      persistOrder();
+    });
+
+    handle.addEventListener('keydown', (event) => {
+      if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+      event.preventDefault();
+      const sibling = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+      if (!sibling) return;
+      container.insertBefore(event.key === 'ArrowUp' ? row : sibling, event.key === 'ArrowUp' ? sibling : row);
+      handle.focus();
+      persistOrder();
+    });
+  });
 }
 
 // Resizes to a max width of 200px and re-encodes as JPEG at 0.6 quality,
@@ -346,58 +655,95 @@ function wireAddFieldSection(category, item) {
 function linkedItemsHtml() {
   return `
     <div class="linked-items">
-      <div class="linked-items-heading">Linked Items</div>
+      <div class="linked-items-heading">Linked items</div>
       <div class="linked-items-list" id="linked-items-list"></div>
-      <div class="form-field">
-        <label for="link-picker-category">Category</label>
-        <select id="link-picker-category">
-          <option value="equipment">Equipment</option>
-          <option value="consumable">Consumable</option>
-          <option value="accessory">Accessory</option>
-        </select>
+      <div class="link-search">
+        <label for="link-search-input">Link equipment, consumables &amp; accessories</label>
+        <input id="link-search-input" type="text" role="combobox" aria-expanded="false"
+          aria-controls="link-search-results" aria-autocomplete="list" autocomplete="off"
+          placeholder="Type to search every item…">
+        <ul id="link-search-results" class="link-search-results" role="listbox" hidden></ul>
       </div>
-      <div class="form-field">
-        <label for="link-picker-item">Item</label>
-        <select id="link-picker-item"></select>
-      </div>
-      <button type="button" id="link-picker-add" class="btn">Link</button>
     </div>`;
 }
 
+// One search box over all three categories replaces the old category-then-item
+// dropdown pair: type a name, pick from the results, done. Items already linked
+// or the item being edited are filtered out so you can't link twice or to self.
 function wireLinkedItemsSection(category, currentItemId) {
   renderLinkedChips(category, currentItemId);
 
-  const categorySelect = document.getElementById('link-picker-category');
-  const itemSelect = document.getElementById('link-picker-item');
-  const addButton = document.getElementById('link-picker-add');
+  const input = document.getElementById('link-search-input');
+  const results = document.getElementById('link-search-results');
+  let activeIndex = -1;
 
-  function refreshItemOptions() {
-    const otherCategory = categorySelect.value;
-    const candidates = getItemsForCategory(otherCategory)
-      .filter((candidate) => !(otherCategory === category && candidate.id === currentItemId));
-    if (candidates.length === 0) {
-      itemSelect.innerHTML = '<option value="">No items available</option>';
-      itemSelect.disabled = true;
-      addButton.disabled = true;
-      return;
-    }
-
-    itemSelect.disabled = false;
-    addButton.disabled = false;
-    itemSelect.innerHTML = candidates
-      .map((candidate) =>
-        `<option value="${escapeAttribute(candidate.id)}">${escapeHtml(candidate.values.name ?? '(unnamed)')}</option>`
-      )
-      .join('');
+  function candidates(query) {
+    const q = query.trim().toLowerCase();
+    const linked = new Set(currentLinks.map((l) => `${l.category}:${l.id}`));
+    return LINKABLE_CATEGORIES.flatMap((cat) =>
+      getItemsForCategory(cat)
+        .filter((item) => !(cat === category && item.id === currentItemId))
+        .filter((item) => !linked.has(`${cat}:${item.id}`))
+        .filter((item) => (item.values.name ?? '').toLowerCase().includes(q))
+        .map((item) => ({ id: item.id, category: cat, name: item.values.name ?? '(unnamed)' }))
+    ).slice(0, 8);
   }
 
-  categorySelect.addEventListener('change', refreshItemOptions);
-  refreshItemOptions();
+  function renderResults() {
+    const list = candidates(input.value);
+    activeIndex = -1;
+    if (list.length === 0) {
+      results.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    results.innerHTML = list
+      .map((c, index) =>
+        `<li role="option" id="link-option-${index}" data-id="${escapeAttribute(c.id)}" data-category="${escapeAttribute(c.category)}">
+          <span>${escapeHtml(c.name)}</span>
+          <span class="link-badge">${escapeHtml(categoryLabel(c.category))}</span>
+        </li>`
+      )
+      .join('');
+    results.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    results.querySelectorAll('li').forEach((li) => {
+      li.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        addLink(li.dataset.category, li.dataset.id);
+      });
+    });
+  }
 
-  document.getElementById('link-picker-add').addEventListener('click', () => {
-    if (!itemSelect.value) return;
-    currentLinks = dedupeLinks([...currentLinks, { id: itemSelect.value, category: categorySelect.value }]);
+  function addLink(linkCategory, id) {
+    currentLinks = dedupeLinks([...currentLinks, { id, category: linkCategory }]);
     renderLinkedChips(category, currentItemId);
+    input.value = '';
+    renderResults();
+    input.focus();
+  }
+
+  function setActive(next) {
+    const options = [...results.querySelectorAll('li')];
+    if (options.length === 0) return;
+    activeIndex = (next + options.length) % options.length;
+    options.forEach((li, index) => li.classList.toggle('active', index === activeIndex));
+    input.setAttribute('aria-activedescendant', options[activeIndex].id);
+  }
+
+  input.addEventListener('input', renderResults);
+  input.addEventListener('focus', renderResults);
+  input.addEventListener('blur', () => { results.hidden = true; input.setAttribute('aria-expanded', 'false'); });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') { event.preventDefault(); setActive(activeIndex + 1); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); setActive(activeIndex - 1); }
+    else if (event.key === 'Enter') {
+      const active = results.querySelector('li.active');
+      if (active) { event.preventDefault(); addLink(active.dataset.category, active.dataset.id); }
+    } else if (event.key === 'Escape') {
+      results.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+    }
   });
 }
 
@@ -440,16 +786,16 @@ popupForm.addEventListener('submit', async (event) => {
     values[key] = value;
   }
 
-  saveItem(savedCategory, { id: editingItemId, values, links: currentLinks });
-  closePopup();
+  const saved = saveItem(savedCategory, { id: editingItemId, values, links: currentLinks });
   renderTable(state.currentCategory);
   showToast(`${categoryLabel(savedCategory)} saved`);
+  openForView(savedCategory, saved.id);
 });
 
-document.getElementById('add-item-btn').addEventListener('click', () => {
-  openPopup(state.currentCategory, null, document.getElementById('add-item-btn'));
+document.getElementById('add-item-btn').addEventListener('click', (event) => {
+  openForEdit(state.currentCategory, null, { trigger: event.currentTarget });
 });
-document.getElementById('popup-back').addEventListener('click', closePopup);
+document.getElementById('popup-back').addEventListener('click', goBack);
 document.getElementById('popup-close').addEventListener('click', closePopup);
 
 let toastTimer = null;
