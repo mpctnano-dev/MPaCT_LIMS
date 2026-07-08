@@ -1,0 +1,13 @@
+# Supabase local artifacts
+supabase/.temp/
+supabase/.branches/
+
+# Environment and secrets
+.env
+.env.*
+
+# Cursor local settings
+.cursor/
+
+# Temporary files
+_doc_extract.txt
