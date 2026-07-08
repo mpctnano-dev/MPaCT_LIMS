@@ -1,0 +1,250 @@
+/* Table, tabs, popup, and badge styles for the inventory page. */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.app-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.tab-bar {
+  display: flex;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-lg) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tab {
+  border: none;
+  background: transparent;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 3px solid transparent;
+  color: var(--color-text);
+}
+
+.tab[aria-selected="true"] {
+  border-bottom-color: var(--color-accent);
+  font-weight: bold;
+}
+
+.table-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-md) var(--space-lg);
+}
+
+.table-scroll {
+  overflow-x: auto;
+  margin: 0 var(--space-lg);
+}
+
+.item-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.item-table th,
+.item-table td {
+  text-align: left;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Column headers stay put while the body scrolls horizontally under a wide
+   set of staff-added fields. Sticky needs an opaque background or row
+   content shows through underneath it while scrolling. */
+.item-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
+  cursor: grab;
+  z-index: 1;
+}
+
+.item-table thead th:active {
+  cursor: grabbing;
+}
+
+.item-table tbody tr {
+  cursor: pointer;
+}
+
+.item-table tbody tr:hover {
+  background: var(--color-surface);
+}
+
+.item-table tbody tr:focus-visible {
+  background: var(--color-surface);
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 2px var(--space-sm);
+  border-radius: 999px;
+  color: #FFFFFF;
+  font-size: 0.85rem;
+}
+
+.status-badge-operational {
+  background: var(--status-operational);
+}
+
+.status-badge-stored {
+  background: var(--status-stored);
+}
+
+.status-badge-ordered {
+  background: var(--status-ordered);
+  color: #1A1A1A;
+}
+
+.status-badge-default {
+  background: var(--color-secondary-grey);
+  color: #1A1A1A;
+}
+
+.table-thumbnail {
+  display: block;
+  width: 96px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.popup-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: var(--space-lg);
+  overflow-y: auto;
+}
+
+/* Author rules beat the UA stylesheet's [hidden]{display:none} regardless
+   of specificity, so `hidden` alone won't hide an element that also has
+   an author `display` rule. This exception restores that behavior. */
+.popup-overlay[hidden] {
+  display: none;
+}
+
+.popup {
+  background: var(--color-bg);
+  width: min(720px, 100%);
+  border-radius: 8px;
+  padding: var(--space-lg);
+}
+
+.popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-lg);
+}
+
+.popup-header h2 {
+  margin: 0;
+  flex: 1;
+  text-align: center;
+}
+
+.form-field {
+  margin-bottom: var(--space-md);
+}
+
+.form-field input,
+.form-field select {
+  width: 100%;
+  padding: var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.image-preview {
+  display: block;
+  margin-bottom: var(--space-sm);
+  max-width: 100%;
+  height: auto;
+}
+
+.toast {
+  position: fixed;
+  bottom: var(--space-lg);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--color-primary);
+  color: #FFFFFF;
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: 4px;
+}
+
+.add-field-row {
+  border: 1px dashed var(--color-border);
+  border-radius: 4px;
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.add-field-link {
+  background: none;
+  border: none;
+  color: var(--color-secondary-blue);
+  text-decoration: underline;
+  padding: 0;
+}
+
+.add-field-error {
+  color: var(--color-secondary-rust);
+  font-size: 0.85rem;
+  margin-top: var(--space-xs);
+}
+
+.linked-items {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.linked-items-heading {
+  font-weight: bold;
+  margin-bottom: var(--space-sm);
+}
+
+.linked-items-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 2px var(--space-sm);
+  font-size: 0.85rem;
+}
+
+.chip button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+}

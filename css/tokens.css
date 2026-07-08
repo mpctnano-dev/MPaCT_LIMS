@@ -1,0 +1,37 @@
+/* NAU brand palette + spacing scale as CSS custom properties.
+   Light values live on :root; [data-theme="dark"] overrides the
+   surface/text/border set only. Brand colors stay constant in both. */
+:root {
+  --color-primary: #002454;
+  --color-accent: #FAC01A;
+  --color-secondary-blue-light: #41B6E6;
+  --color-secondary-blue: #0066B2;
+  --color-secondary-teal: #00ADB5;
+  --color-secondary-green: #007A33;
+  --color-secondary-yellow: #FFDA0B;
+  --color-secondary-orange: #F68300;
+  --color-secondary-rust: #CF4527;
+  --color-secondary-grey: #C3B8B2;
+
+  --color-bg: #FFFFFF;
+  --color-surface: #F5F5F5;
+  --color-text: #1A1A1A;
+  --color-border: #D9D9D9;
+
+  --status-operational: var(--color-secondary-green);
+  --status-stored: var(--color-secondary-rust);
+  --status-ordered: var(--color-secondary-teal);
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+}
+
+[data-theme="dark"] {
+  --color-bg: #0B1220;
+  --color-surface: #16213A;
+  --color-text: #F2F2F2;
+  --color-border: #2A3A5C;
+}

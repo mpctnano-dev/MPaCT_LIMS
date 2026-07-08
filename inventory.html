@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MPaCT Lab Inventory</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inventory.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1 class="app-title">MPaCT Lab Inventory</h1>
+    <button id="theme-toggle" class="btn btn-icon" aria-label="Switch to dark theme">🌙</button>
+  </header>
+
+  <nav class="tab-bar" role="tablist">
+    <button class="tab" data-category="equipment" role="tab" aria-selected="true">Equipment</button>
+    <button class="tab" data-category="consumable" role="tab" aria-selected="false">Consumables</button>
+    <button class="tab" data-category="accessory" role="tab" aria-selected="false">Accessories</button>
+  </nav>
+
+  <main>
+    <div class="table-toolbar">
+      <button id="add-item-btn" class="btn btn-primary">+ Add</button>
+    </div>
+    <div class="table-scroll">
+      <table id="item-table" class="item-table">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </main>
+
+  <div id="popup-overlay" class="popup-overlay" hidden>
+    <div class="popup" role="dialog" aria-modal="true" aria-labelledby="popup-title">
+      <div class="popup-header">
+        <button id="popup-back" class="btn btn-icon" aria-label="Back">←</button>
+        <h2 id="popup-title">Add Equipment</h2>
+        <button id="popup-close" class="btn btn-icon" aria-label="Close">✕</button>
+      </div>
+      <form id="popup-form"></form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="js/inventory.js"></script>
+</body>
+</html>
