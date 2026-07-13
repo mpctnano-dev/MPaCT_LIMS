@@ -1,0 +1,58 @@
+/* NAU brand palette + spacing scale as CSS custom properties.
+   Light values live on :root; [data-theme="dark"] overrides the
+   surface/text/border set only. Brand colors stay constant in both. */
+:root {
+  --color-primary: #002454;
+  --color-accent: #FAC01A;
+  --color-secondary-blue-light: #41B6E6;
+  --color-secondary-blue: #0066B2;
+  --color-secondary-teal: #00ADB5;
+  --color-secondary-green: #007A33;
+  --color-secondary-rust: #CF4527;
+  --color-secondary-grey: #C3B8B2;
+
+  --color-bg: #FFFFFF;
+  --color-surface: #F4F6F9;
+  --color-surface-raised: #FFFFFF;
+  --color-text: #16202E;
+  --color-text-muted: #5A6675;
+  --color-border: #E1E5EB;
+  --color-border-strong: #C9D0D9;
+  --color-link: var(--color-secondary-blue);
+
+  /* Identifiers on an equipment record (asset tags, serials, dates, dollar
+     figures) are set in mono — reads as instrument nameplate, not app text. */
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  --status-operational: var(--color-secondary-green);
+  --status-stored: var(--color-secondary-rust);
+  --status-ordered: var(--color-secondary-teal);
+
+  --shadow-sm: 0 1px 2px rgba(16, 32, 46, 0.06);
+  --shadow-md: 0 8px 24px rgba(16, 32, 46, 0.10);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+}
+
+[data-theme="dark"] {
+  --color-bg: #0E1626;
+  --color-surface: #172236;
+  --color-surface-raised: #1E2C44;
+  --color-text: #EDF1F7;
+  --color-text-muted: #9DABC0;
+  --color-border: #2A3A54;
+  --color-border-strong: #3A4E6E;
+  --color-link: var(--color-secondary-blue-light);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55);
+}

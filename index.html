@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MPaCT Lab Inventory</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inventory.css">
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <p class="app-kicker">MPaCT Nano</p>
+      <h1 class="app-title">Lab Inventory</h1>
+    </div>
+    <div class="header-actions">
+      <button id="theme-toggle" class="btn btn-icon" aria-label="Switch to dark theme">🌙</button>
+      <button id="account-button" class="account-button" type="button" aria-label="Open account menu" aria-expanded="false" aria-controls="account-popover" hidden>
+        <span id="account-avatar" aria-hidden="true">?</span>
+      </button>
+      <section id="account-popover" class="account-popover" aria-label="Account" hidden>
+        <div class="account-identity">
+          <span id="account-avatar-large" class="account-avatar-large" aria-hidden="true">?</span>
+          <div>
+            <strong id="account-email"></strong>
+            <span id="account-role"></span>
+          </div>
+        </div>
+        <div class="account-actions">
+          <button id="manage-access-btn" type="button" hidden>Manage access</button>
+          <button id="sign-out-btn" type="button">Sign out</button>
+        </div>
+      </section>
+    </div>
+  </header>
+
+  <main id="auth-screen" class="auth-screen">
+    <form id="sign-in-form" class="auth-form">
+      <p class="auth-eyebrow">Authorized lab staff</p>
+      <h2>Sign in to inventory</h2>
+      <p>Use the Supabase account issued for MPaCT LIMS.</p>
+      <label for="sign-in-email">Email</label>
+      <input id="sign-in-email" name="email" type="email" autocomplete="username" required>
+      <label for="sign-in-password">Password</label>
+      <input id="sign-in-password" name="password" type="password" autocomplete="current-password" required>
+      <button class="btn btn-primary" type="submit">Sign in</button>
+      <p id="sign-in-error" class="form-error" role="alert" hidden></p>
+    </form>
+  </main>
+
+  <main id="inventory-app" hidden>
+    <nav class="tab-bar" role="tablist" aria-label="Inventory category">
+      <button type="button" class="tab active" role="tab" id="tab-equipment" aria-selected="true" data-category="equipment">Equipment</button>
+      <button type="button" class="tab" role="tab" id="tab-consumable" aria-selected="false" data-category="consumable">Consumables</button>
+    </nav>
+    <div class="table-toolbar">
+      <div>
+        <h2 id="category-heading">Equipment</h2>
+        <p id="workspace-summary">Loading inventory…</p>
+      </div>
+      <div class="toolbar-actions">
+        <div class="columns-menu">
+          <button type="button" id="columns-btn" class="btn" aria-haspopup="true" aria-expanded="false" hidden>Columns</button>
+          <div id="columns-popover" class="columns-popover" hidden></div>
+        </div>
+        <button id="add-item-btn" class="btn btn-primary" hidden>+ Add equipment</button>
+      </div>
+    </div>
+    <div id="workspace-error" class="workspace-message error" role="alert" hidden></div>
+    <div id="workspace-loading" class="workspace-message">Loading equipment…</div>
+    <div class="table-scroll">
+      <table id="item-table" class="item-table">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </main>
+
+  <div id="popup-overlay" class="popup-overlay" hidden>
+    <div class="popup" role="dialog" aria-modal="true" aria-labelledby="popup-title">
+      <div class="popup-header">
+        <button id="popup-back" class="btn btn-icon" aria-label="Back">←</button>
+        <h2 id="popup-title">Add Equipment</h2>
+        <button id="popup-close" class="btn btn-icon" aria-label="Close">✕</button>
+      </div>
+      <div class="popup-body">
+        <article id="item-view" class="item-view" hidden></article>
+        <form id="popup-form" hidden></form>
+      </div>
+    </div>
+  </div>
+
+  <div id="access-overlay" class="access-overlay" hidden>
+    <section class="access-panel" role="dialog" aria-modal="true" aria-labelledby="access-title">
+      <header class="access-header">
+        <div>
+          <p class="auth-eyebrow">Administration</p>
+          <h2 id="access-title">Inventory access</h2>
+        </div>
+        <button id="access-close" class="btn btn-icon" type="button" aria-label="Close access management">✕</button>
+      </header>
+      <form id="invite-user-form" class="invite-user-form">
+        <div>
+          <label for="invite-email">Email</label>
+          <input id="invite-email" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div>
+          <label for="invite-role">Access level</label>
+          <select id="invite-role" name="role">
+            <option value="viewer">Viewer</option>
+            <option value="editor">Editor</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit">Invite person</button>
+      </form>
+      <p class="access-help">Admins manage people. Editors manage equipment and fields. Viewers have read-only access.</p>
+      <div id="access-error" class="workspace-message error" role="alert" hidden></div>
+      <div id="access-loading" class="workspace-message">Loading people…</div>
+      <div id="access-users" class="access-users" hidden></div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="js/inventory.js"></script>
+</body>
+</html>
