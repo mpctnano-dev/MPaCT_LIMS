@@ -1,0 +1,453 @@
+import { readPath } from './workspace-schema.js';
+
+const field = (label, path, type = 'text', options = {}) => Object.freeze({
+  label,
+  path,
+  type,
+  ...options,
+});
+
+const equipmentSections = [
+  {
+    title: 'Identification',
+    fields: [
+      field('Equipment name', 'equipment_name', 'text', { required: true, maxLength: 250 }),
+      field('Asset tag', 'asset_tag'),
+      field('Status', 'status', 'status'),
+      field('Equipment type', 'equipment_type'),
+      field('Manufacturer', 'manufacturer'),
+      field('Model', 'model'),
+      field('Serial number', 'serial_number'),
+      field('Description', 'equipment_description', 'textarea'),
+    ],
+  },
+  {
+    title: 'Location and ownership',
+    fields: [
+      field('Current physical location', 'current_physical_location'),
+      field('Department or college owner', 'department_college_owner'),
+      field('Current owner', 'current_owner_id', 'staff'),
+      field('Custodian', 'custodian_id', 'staff'),
+      field('Lab director', 'lab_director_id', 'staff'),
+      field('Technician', 'technician_id', 'staff'),
+    ],
+  },
+  {
+    title: 'Physical and environmental requirements',
+    fields: [
+      field('Physical dimensions', 'physical_dimensions'),
+      field('Specialized tables or benches', 'specialized_tables_benches'),
+      field('Equipment weight', 'equipment_weight'),
+      field('Power types', 'power_type', 'text-list', {
+        help: 'Separate multiple values with commas.',
+      }),
+      field('UPS requirement', 'ups_requirement', 'boolean'),
+      field('Cleanroom classification required', 'cleanroom_classification_required', 'boolean'),
+      field('Humidity', 'humidity'),
+      field('Temperature range', 'temperature_range'),
+      field('Vibration table needs', 'vibration_table_needs'),
+      field('Noise level', 'noise_level'),
+      field('Samples required', 'samples_required', 'boolean'),
+    ],
+  },
+  {
+    title: 'Installation and training',
+    fields: [
+      field('Installation type', 'installation_type'),
+      field('Installation status', 'installation_status'),
+      field('Installation notes', 'installation_notes', 'textarea'),
+      field('Loan status', 'loan_status'),
+      field('Training scheduled', 'date_of_training_scheduled', 'date'),
+      field('Additional requirements', 'additional_requirements', 'textarea'),
+    ],
+  },
+  {
+    title: 'Financial',
+    fields: [
+      field('Purchase order', 'financial.purchase_order'),
+      field('PO placed', 'financial.date_po_placed', 'date'),
+      field('Actual delivery', 'financial.actual_delivery_date', 'date'),
+      field('Equipment price', 'financial.equipment_price', 'number', {
+        step: '0.01',
+        help: 'Stored as entered. No value is calculated from this field.',
+      }),
+      field('Funding source type', 'financial.funding_source_type'),
+      field('Primary vendor', 'financial.primary_vendor_id', 'vendor'),
+      field('Warranty expiration', 'financial.warranty_expiration_date', 'date'),
+      field('Quotation URL', 'financial.quotation', 'url'),
+      field('Associated project or grant', 'financial.associated_project_or_grant'),
+    ],
+  },
+  {
+    title: 'Maintenance',
+    fields: [
+      field('PM schedule frequency', 'maintenance.pm_schedule_frequency'),
+      field('Next PM due', 'maintenance.next_pm_due_date', 'date'),
+      field('Last calibration', 'maintenance.last_calibration_date', 'date'),
+      field('Next calibration due', 'maintenance.next_calibration_due_date', 'date'),
+      field('Additional notes', 'maintenance.additional_notes', 'textarea'),
+    ],
+  },
+  {
+    title: 'Compliance and safety',
+    fields: [
+      field('Required regulatory body', 'compliance.required_regulatory_body'),
+      field('Safety inspection', 'compliance.safety_inspection_date', 'date'),
+      field('Next inspection due', 'compliance.next_inspection_due_date', 'date'),
+      field('License expiration', 'compliance.license_expiration_date', 'date'),
+      field('Required operator training', 'compliance.required_operator_training', 'boolean'),
+    ],
+  },
+  {
+    title: 'Document links',
+    fields: [
+      field('Safety data sheet URL', 'documents.safety_data_sheet', 'url'),
+      field('Manual URL', 'documents.manual', 'url'),
+      field('Specification sheet URL', 'documents.spec_sheet', 'url'),
+      field('Installation documents URL', 'documents.installation_docs', 'url'),
+    ],
+  },
+  {
+    title: 'Related inventory',
+    fields: [
+      field('Linked consumables', 'consumable_ids', 'consumable-list'),
+      field('Linked accessories', 'accessory_ids', 'accessory-list'),
+    ],
+  },
+];
+
+const accessorySections = [
+  {
+    title: 'Identification',
+    fields: [
+      field('Accessory name', 'accessory_name', 'text', { required: true, maxLength: 250 }),
+      field('Asset tag', 'asset_tag'),
+      field('Status', 'status', 'status'),
+      field('Manufacturer', 'manufacturer'),
+      field('Model', 'model'),
+      field('Accessory type', 'accessory_type'),
+      field('Serial number', 'serial_number'),
+      field('Description', 'description', 'textarea'),
+    ],
+  },
+  {
+    title: 'Equipment and ownership',
+    fields: [
+      field('Linked equipment', 'equipment_id', 'equipment'),
+      field('Current physical location', 'current_physical_location'),
+      field('Department or college owner', 'department_college_owner'),
+      field('Current owner', 'current_owner_id', 'staff'),
+      field('Custodian', 'custodian_id', 'staff'),
+      field('Team', 'team'),
+      field('Campus', 'campus'),
+      field('Storage location', 'storage_location'),
+    ],
+  },
+  {
+    title: 'Inventory and cost',
+    fields: [
+      field('Quantity on hand', 'quantity_on_hand', 'number', { step: '0.01' }),
+      field('Unit of measure', 'unit_of_measure'),
+      field('Unit cost', 'unit_cost', 'number', {
+        step: '0.01',
+        help: 'Stored independently from quantity and total cost.',
+      }),
+      field('Total cost', 'total_cost', 'number', {
+        step: '0.01',
+        help: 'Stored independently from quantity and unit cost.',
+      }),
+      field('Vendor', 'vendor_id', 'vendor'),
+      field('Funding source', 'funding_source'),
+    ],
+  },
+  {
+    title: 'Links and notes',
+    fields: [
+      field('Item URL', 'item_link_url', 'url'),
+      field('Remarks or notes', 'remarks_notes', 'textarea'),
+    ],
+  },
+];
+
+const consumableSections = [
+  {
+    title: 'Identification',
+    fields: [
+      field('Name', 'name', 'text', { required: true, maxLength: 250 }),
+      field('Type', 'consumable_type'),
+      field('Model or part number', 'model_part_number'),
+      field('Status', 'status', 'status'),
+      field('Description', 'description', 'textarea'),
+    ],
+  },
+  {
+    title: 'Inventory and location',
+    fields: [
+      field('Equipment asset ID', 'equipment_asset_id'),
+      field('Team', 'team'),
+      field('Campus', 'campus'),
+      field('Storage location', 'storage_location'),
+      field('Custodian', 'custodian_id', 'staff'),
+      field('Quantity on hand', 'quantity_on_hand', 'number', { step: '0.01' }),
+      field('Minimum required quantity', 'minimum_required_quantity', 'number', { step: '0.01' }),
+      field('Unit of measure', 'unit_of_measure'),
+      field('Expiry date', 'expiry_date', 'date'),
+    ],
+  },
+  {
+    title: 'Cost and sourcing',
+    fields: [
+      field('Unit cost', 'unit_cost', 'number', {
+        step: '0.01',
+        help: 'Stored independently from quantity and total cost.',
+      }),
+      field('Total cost', 'total_cost', 'number', {
+        step: '0.01',
+        help: 'Stored independently from quantity and unit cost.',
+      }),
+      field('Vendor', 'vendor_id', 'vendor'),
+      field('Seller', 'seller'),
+      field('Funding source', 'funding_source'),
+      field('Item URL', 'item_link_url', 'url'),
+    ],
+  },
+  {
+    title: 'Notes',
+    fields: [
+      field('Remarks or notes', 'remarks_notes', 'textarea'),
+    ],
+  },
+  {
+    title: 'Related inventory',
+    fields: [
+      field('Linked equipment', 'equipment_ids', 'equipment-list'),
+    ],
+  },
+];
+
+const sectionsByCategory = Object.freeze({
+  equipment: equipmentSections,
+  accessory: accessorySections,
+  consumable: consumableSections,
+});
+
+const relationTypes = new Set(['equipment-list', 'consumable-list', 'accessory-list']);
+
+export function getEditorSections(category, workspace, record = {}) {
+  const sections = sectionsByCategory[category];
+  if (!sections) throw new Error(`Unknown inventory category: ${category}`);
+
+  const configured = sections.map((section) => ({
+    title: section.title,
+    fields: section.fields.map((definition) => configureField(definition, category, workspace, record)),
+  }));
+
+  const customFields = workspace.fieldDefinitions
+    .filter((definition) => definition.entity_type === category && definition.storage_kind === 'jsonb')
+    .sort((left, right) => left.display_order - right.display_order)
+    .map((definition) => configureCustomField(definition, record));
+
+  if (customFields.length) configured.push({ title: 'Custom fields', fields: customFields });
+  return configured;
+}
+
+export function getEditorValue(fieldDefinition, record = {}) {
+  if (fieldDefinition.path.startsWith('documents.')) {
+    const documentType = fieldDefinition.path.split('.')[1];
+    return record.documents?.find((document) => document.document_type === documentType)?.document_url ?? null;
+  }
+  if (fieldDefinition.path === 'consumable_ids') {
+    return (record.consumables ?? []).map((item) => String(item.consumable_id));
+  }
+  if (fieldDefinition.path === 'accessory_ids') {
+    return (record.accessories ?? []).map((item) => String(item.accessory_id));
+  }
+  if (fieldDefinition.path === 'equipment_ids') {
+    return (record.equipment ?? []).map((item) => String(item.equipment_id));
+  }
+  return readPath(record, fieldDefinition.path);
+}
+
+export function fieldValueForInput(fieldDefinition, record = {}) {
+  const value = getEditorValue(fieldDefinition, record);
+  if (value == null) return '';
+  if (fieldDefinition.type === 'text-list') {
+    return Array.isArray(value) ? value.join(', ') : String(value);
+  }
+  if (fieldDefinition.type === 'boolean') return value === true ? 'true' : 'false';
+  return value;
+}
+
+export function buildInventoryPatch(category, record, sections, rawValues, { creating = false } = {}) {
+  if (!sectionsByCategory[category]) throw new Error(`Unknown inventory category: ${category}`);
+  const patch = {};
+  const currentCustomFields = { ...(record?.custom_fields ?? {}) };
+  const nextCustomFields = { ...currentCustomFields };
+  let hasCustomFields = false;
+
+  for (const fieldDefinition of sections.flatMap((section) => section.fields)) {
+    const rawValue = rawValues[fieldDefinition.path];
+    const nextValue = coerceFieldValue(fieldDefinition, rawValue);
+
+    if (fieldDefinition.custom) {
+      hasCustomFields = true;
+      if (nextValue == null) delete nextCustomFields[fieldDefinition.customKey];
+      else nextCustomFields[fieldDefinition.customKey] = nextValue;
+      continue;
+    }
+
+    const currentValue = normalizeExistingValue(fieldDefinition, getEditorValue(fieldDefinition, record));
+    if (!creating && valuesEqual(nextValue, currentValue)) continue;
+    if (creating && isAbsent(nextValue) && !relationTypes.has(fieldDefinition.type)) continue;
+    setPatchValue(patch, fieldDefinition.path, nextValue);
+  }
+
+  if (hasCustomFields && (creating || !valuesEqual(nextCustomFields, currentCustomFields))) {
+    patch.custom_fields = nextCustomFields;
+  }
+
+  return patch;
+}
+
+function configureField(definition, category, workspace, record) {
+  const configured = { ...definition };
+  if (definition.type === 'staff') configured.options = lookupOptions(workspace.staff, 'staff_id');
+  if (definition.type === 'vendor') configured.options = lookupOptions(workspace.vendors, 'vendor_id');
+  if (definition.type === 'equipment') configured.options = recordOptions(workspace.records.equipment, 'equipment_id', 'equipment_name');
+  if (definition.type === 'equipment-list') configured.options = recordOptions(workspace.records.equipment, 'equipment_id', 'equipment_name');
+  if (definition.type === 'consumable-list') configured.options = recordOptions(workspace.records.consumable, 'consumable_id', 'name');
+  if (definition.type === 'accessory-list') configured.options = recordOptions(workspace.records.accessory, 'accessory_id', 'accessory_name');
+  if (definition.type === 'status') configured.options = statusOptions(workspace, category, record.status);
+  return configured;
+}
+
+function configureCustomField(definition, record) {
+  const type = definition.data_type === 'image' ? 'url' : definition.data_type;
+  const configured = {
+    label: definition.label,
+    path: `custom_fields.${definition.field_key}`,
+    type,
+    custom: true,
+    customKey: definition.field_key,
+  };
+  if (type === 'status') {
+    configured.options = optionValues(definition.options);
+    const currentValue = record.custom_fields?.[definition.field_key];
+    if (currentValue && !configured.options.includes(String(currentValue))) {
+      configured.options.push(String(currentValue));
+    }
+  }
+  return configured;
+}
+
+function lookupOptions(records, idKey) {
+  return records.map((record) => ({ value: String(record[idKey]), label: record.name }));
+}
+
+function recordOptions(records, idKey, nameKey) {
+  return records.map((record) => ({
+    value: String(record[idKey]),
+    label: record[nameKey] || `Record ${record[idKey]}`,
+  }));
+}
+
+function statusOptions(workspace, category, currentValue) {
+  const definition = workspace.fieldDefinitions.find((candidate) => (
+    candidate.entity_type === category
+    && candidate.storage_kind === 'fixed'
+    && candidate.column_name === 'status'
+  ));
+  const values = new Set(optionValues(definition?.options));
+  for (const record of workspace.records[category]) {
+    if (record.status) values.add(String(record.status));
+  }
+  if (currentValue) values.add(String(currentValue));
+  return [...values];
+}
+
+function optionValues(options) {
+  if (!Array.isArray(options)) return [];
+  return options
+    .map((option) => typeof option === 'string' ? option : option?.value)
+    .filter((value) => typeof value === 'string' && value.trim())
+    .map((value) => value.trim());
+}
+
+function coerceFieldValue(fieldDefinition, rawValue) {
+  if (fieldDefinition.required && (rawValue == null || String(rawValue).trim() === '')) {
+    throw new Error(`${fieldDefinition.label} is required.`);
+  }
+
+  if (relationTypes.has(fieldDefinition.type)) {
+    const values = Array.isArray(rawValue) ? rawValue : [];
+    return [...new Set(values.map(positiveInteger))].sort((left, right) => left - right);
+  }
+
+  const value = typeof rawValue === 'string' ? rawValue.trim() : rawValue;
+  if (value === '' || value == null) return null;
+
+  if (fieldDefinition.type === 'number') {
+    const number = Number(value);
+    if (!Number.isFinite(number)) throw new Error(`${fieldDefinition.label} must be a number.`);
+    return number;
+  }
+  if (fieldDefinition.type === 'boolean') {
+    if (value === true || value === 'true') return true;
+    if (value === false || value === 'false') return false;
+    throw new Error(`${fieldDefinition.label} must be Yes, No, or Not recorded.`);
+  }
+  if (['staff', 'vendor', 'equipment'].includes(fieldDefinition.type)) return positiveInteger(value);
+  if (fieldDefinition.type === 'text-list') {
+    const values = String(value).split(',').map((item) => item.trim()).filter(Boolean);
+    return values.length ? [...new Set(values)] : null;
+  }
+  if (fieldDefinition.type === 'url') {
+    if (String(value).length > 2048) throw new Error(`${fieldDefinition.label} must be 2048 characters or fewer.`);
+    try {
+      const url = new URL(String(value));
+      if (!['https:', 'http:'].includes(url.protocol)) throw new Error();
+    } catch {
+      throw new Error(`${fieldDefinition.label} must use an http or https URL.`);
+    }
+  }
+  if (fieldDefinition.maxLength && String(value).length > fieldDefinition.maxLength) {
+    throw new Error(`${fieldDefinition.label} must be ${fieldDefinition.maxLength} characters or fewer.`);
+  }
+  return value;
+}
+
+function normalizeExistingValue(fieldDefinition, value) {
+  if (relationTypes.has(fieldDefinition.type)) {
+    return (value ?? []).map(positiveInteger).sort((left, right) => left - right);
+  }
+  if (value == null || value === '') return null;
+  if (fieldDefinition.type === 'number') return Number(value);
+  if (fieldDefinition.type === 'boolean') return Boolean(value);
+  if (['staff', 'vendor', 'equipment'].includes(fieldDefinition.type)) return positiveInteger(value);
+  if (fieldDefinition.type === 'text-list') return Array.isArray(value) ? value : [String(value)];
+  return String(value);
+}
+
+function positiveInteger(value) {
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number <= 0) throw new Error('A related record selection is invalid.');
+  return number;
+}
+
+function setPatchValue(patch, path, value) {
+  const parts = path.split('.');
+  let target = patch;
+  for (const part of parts.slice(0, -1)) {
+    if (!target[part]) target[part] = {};
+    target = target[part];
+  }
+  target[parts.at(-1)] = value;
+}
+
+function valuesEqual(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function isAbsent(value) {
+  return value == null || (Array.isArray(value) && value.length === 0);
+}

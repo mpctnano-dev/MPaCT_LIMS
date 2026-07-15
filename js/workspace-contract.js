@@ -53,6 +53,18 @@ export function recordId(category, record) {
   return String(record?.[RECORD_ID_KEYS[category]] ?? '');
 }
 
+export function validateCanonicalRecord(category, payload) {
+  assertObject(payload, `${category} record`);
+  if (!RECORD_ID_KEYS[category]) throw new Error(`Unknown inventory category: ${category}`);
+  if (!recordId(category, payload)) {
+    throw new Error(`The saved ${category} record is missing its database ID.`);
+  }
+  if (typeof payload.updated_at !== 'string' || !payload.updated_at) {
+    throw new Error(`The saved ${category} record is missing its update timestamp.`);
+  }
+  return payload;
+}
+
 function assertUniqueRecordIds(category, rows) {
   const seen = new Set();
   for (const row of rows) {

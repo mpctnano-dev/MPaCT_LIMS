@@ -1,5 +1,15 @@
 import { supabase } from './supabase-client.js';
-import { recordId, validateWorkspace } from './workspace-contract.js';
+import {
+  recordId,
+  validateCanonicalRecord,
+  validateWorkspace,
+} from './workspace-contract.js';
+
+const SAVE_FUNCTIONS = Object.freeze({
+  equipment: 'save_equipment_record_v1',
+  accessory: 'save_accessory_record_v1',
+  consumable: 'save_consumable_record_v1',
+});
 
 const THEME_KEY = 'nau_inventory_theme';
 
@@ -74,6 +84,44 @@ export function getRecord(category, id) {
   return recordMaps[category]?.get(String(id)) ?? null;
 }
 
+export async function saveInventoryRecord(category, {
+  id = null,
+  expectedUpdatedAt = null,
+  patch,
+}) {
+  const functionName = SAVE_FUNCTIONS[category];
+  if (!functionName || patch == null || typeof patch !== 'object' || Array.isArray(patch)) {
+    throw new Error('The inventory save request is invalid.');
+  }
+
+  const { data, error } = await supabase.rpc(functionName, {
+    p_id: id,
+    p_expected_updated_at: expectedUpdatedAt,
+    p_patch: patch,
+  });
+  if (error) throw inventoryMutationError(`Unable to save this ${category}`, error);
+
+  const savedRecord = validateCanonicalRecord(category, data);
+  acceptCanonicalRecord(category, savedRecord);
+  return savedRecord;
+}
+
+export async function archiveInventoryRecord(category, id, expectedUpdatedAt) {
+  if (!SAVE_FUNCTIONS[category] || !id || !expectedUpdatedAt) {
+    throw new Error('The archive request is invalid.');
+  }
+
+  const { data, error } = await supabase.rpc('archive_inventory_record_v1', {
+    p_entity_type: category,
+    p_id: id,
+    p_expected_updated_at: expectedUpdatedAt,
+  });
+  if (error) throw inventoryMutationError(`Unable to archive this ${category}`, error);
+
+  removeCachedRecord(category, id);
+  return data;
+}
+
 export function getTheme() {
   return localStorage.getItem(THEME_KEY);
 }
@@ -91,6 +139,140 @@ function buildRecordMaps(records) {
   );
 }
 
+function acceptCanonicalRecord(category, savedRecord) {
+  if (!workspace) throw new Error('Inventory must be loaded before records can be saved.');
+  const id = recordId(category, savedRecord);
+  const current = recordMaps[category].get(id) ?? null;
+  const rows = workspace.records[category];
+  const index = rows.findIndex((record) => recordId(category, record) === id);
+  if (index === -1) rows.push(savedRecord);
+  else rows[index] = savedRecord;
+  rows.sort((left, right) => recordName(category, left).localeCompare(recordName(category, right)));
+  recordMaps[category].set(id, savedRecord);
+  reconcileCachedRelationships(category, current, savedRecord);
+}
+
+function removeCachedRecord(category, id) {
+  if (!workspace) return;
+  const normalizedId = String(id);
+  workspace.records[category] = workspace.records[category]
+    .filter((record) => recordId(category, record) !== normalizedId);
+  recordMaps[category].delete(normalizedId);
+
+  if (category === 'equipment') {
+    for (const accessory of workspace.records.accessory) {
+      if (String(accessory.equipment_id) === normalizedId) {
+        accessory.equipment_id = null;
+        accessory.equipment_name = null;
+      }
+    }
+    for (const consumable of workspace.records.consumable) {
+      consumable.equipment = (consumable.equipment ?? [])
+        .filter((item) => String(item.equipment_id) !== normalizedId);
+    }
+  } else if (category === 'accessory') {
+    for (const equipment of workspace.records.equipment) {
+      equipment.accessories = (equipment.accessories ?? [])
+        .filter((item) => String(item.accessory_id) !== normalizedId);
+    }
+  } else {
+    for (const equipment of workspace.records.equipment) {
+      equipment.consumables = (equipment.consumables ?? [])
+        .filter((item) => String(item.consumable_id) !== normalizedId);
+    }
+  }
+}
+
+function reconcileCachedRelationships(category, previous, savedRecord) {
+  if (category === 'equipment') reconcileEquipmentRelationships(previous, savedRecord);
+  if (category === 'accessory') reconcileAccessoryRelationships(savedRecord);
+  if (category === 'consumable') reconcileConsumableRelationships(savedRecord);
+}
+
+function reconcileEquipmentRelationships(previous, savedRecord) {
+  const equipmentId = String(savedRecord.equipment_id);
+  const accessoryIds = new Set((savedRecord.accessories ?? []).map((item) => String(item.accessory_id)));
+  for (const accessory of workspace.records.accessory) {
+    const accessoryId = String(accessory.accessory_id);
+    if (accessoryIds.has(accessoryId)) {
+      accessory.equipment_id = savedRecord.equipment_id;
+      accessory.equipment_name = savedRecord.equipment_name;
+    } else if (String(accessory.equipment_id) === equipmentId) {
+      accessory.equipment_id = null;
+      accessory.equipment_name = null;
+    }
+  }
+
+  const consumableLinks = new Map((savedRecord.consumables ?? [])
+    .map((item) => [String(item.consumable_id), item]));
+  for (const consumable of workspace.records.consumable) {
+    const link = consumableLinks.get(String(consumable.consumable_id));
+    const otherEquipment = (consumable.equipment ?? [])
+      .filter((item) => String(item.equipment_id) !== equipmentId);
+    if (link) {
+      otherEquipment.push({
+        equipment_id: savedRecord.equipment_id,
+        equipment_name: savedRecord.equipment_name,
+        asset_tag: savedRecord.asset_tag,
+        notes: link.notes ?? null,
+      });
+    }
+    consumable.equipment = otherEquipment;
+  }
+
+  if (previous?.equipment_name !== savedRecord.equipment_name || previous?.asset_tag !== savedRecord.asset_tag) {
+    for (const accessory of workspace.records.accessory) {
+      if (String(accessory.equipment_id) === equipmentId) accessory.equipment_name = savedRecord.equipment_name;
+    }
+  }
+}
+
+function reconcileAccessoryRelationships(savedRecord) {
+  const accessoryId = String(savedRecord.accessory_id);
+  for (const equipment of workspace.records.equipment) {
+    const remaining = (equipment.accessories ?? [])
+      .filter((item) => String(item.accessory_id) !== accessoryId);
+    if (String(savedRecord.equipment_id) === String(equipment.equipment_id)) {
+      remaining.push({
+        accessory_id: savedRecord.accessory_id,
+        accessory_name: savedRecord.accessory_name,
+        status: savedRecord.status,
+        asset_tag: savedRecord.asset_tag,
+      });
+    }
+    equipment.accessories = remaining;
+  }
+}
+
+function reconcileConsumableRelationships(savedRecord) {
+  const consumableId = String(savedRecord.consumable_id);
+  const equipmentLinks = new Map((savedRecord.equipment ?? [])
+    .map((item) => [String(item.equipment_id), item]));
+  for (const equipment of workspace.records.equipment) {
+    const remaining = (equipment.consumables ?? [])
+      .filter((item) => String(item.consumable_id) !== consumableId);
+    const link = equipmentLinks.get(String(equipment.equipment_id));
+    if (link) {
+      remaining.push({
+        consumable_id: savedRecord.consumable_id,
+        name: savedRecord.name,
+        status: savedRecord.status,
+        quantity_on_hand: savedRecord.quantity_on_hand,
+        unit_of_measure: savedRecord.unit_of_measure,
+        notes: link.notes ?? null,
+      });
+    }
+    equipment.consumables = remaining;
+  }
+}
+
+function recordName(category, record) {
+  const key = category === 'equipment'
+    ? 'equipment_name'
+    : category === 'accessory' ? 'accessory_name' : 'name';
+  return String(record[key] ?? '');
+}
+
 function emptyRecordMaps() {
   return { equipment: new Map(), accessory: new Map(), consumable: new Map() };
 }
@@ -103,6 +285,21 @@ function clearInventoryCache() {
 function publicDatabaseError(action, error) {
   logDatabaseFailure(action, error);
   return new Error(`${action}. Try again.`);
+}
+
+function inventoryMutationError(action, error) {
+  logDatabaseFailure(action, error);
+  const messages = {
+    '40001': 'This record changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
+    '42501': 'Your account no longer has permission to change inventory records.',
+    'P0002': 'This record no longer exists in the active inventory.',
+    '23503': 'One of the selected related records is no longer available.',
+    '23505': 'One of the selected accessories is assigned to another equipment record.',
+    '55000': 'This record is already archived and cannot be changed.',
+  };
+  const mutationError = new Error(messages[error?.code] ?? `${action}. Check the values and try again.`);
+  mutationError.code = error?.code ?? null;
+  return mutationError;
 }
 
 function logDatabaseFailure(action, error) {
