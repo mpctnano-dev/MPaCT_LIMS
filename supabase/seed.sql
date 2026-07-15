@@ -1,4 +1,3 @@
-pyenv: cannot rehash: /Users/akhilkinnera/.pyenv/shims isn't writable
 -- Local-only seed for card-catalog verification.
 -- Applied by `supabase db reset` / first `supabase start` when configured.
 

@@ -1,4 +1,3 @@
-pyenv: cannot rehash: /Users/akhilkinnera/.pyenv/shims isn't writable
 -- Align local/prod schema: accessories table + expanded consumables columns.
 -- These landed on production ahead of the card-catalog work; version them here
 -- so Docker and future environments can boot cleanly.

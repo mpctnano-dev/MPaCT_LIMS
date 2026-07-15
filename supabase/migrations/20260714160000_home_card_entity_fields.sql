@@ -1,4 +1,3 @@
-pyenv: cannot rehash: /Users/akhilkinnera/.pyenv/shims isn't writable
 -- Card-catalog home: field definitions for accessory + consumable, and
 -- custom_fields validation on those tables. Equipment defs stay as tuned.
 

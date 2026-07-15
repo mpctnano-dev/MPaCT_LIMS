@@ -1,4 +1,3 @@
-pyenv: cannot rehash: /Users/akhilkinnera/.pyenv/shims isn't writable
 import { createClient } from 'npm:@supabase/supabase-js@2.110.2';
 
 const corsHeaders = {

@@ -1,4 +1,3 @@
-pyenv: cannot rehash: /Users/akhilkinnera/.pyenv/shims isn't writable
 create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.profiles (
