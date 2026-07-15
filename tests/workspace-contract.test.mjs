@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { recordId, validateWorkspace } from '../js/workspace-contract.js';
+
+function workspacePayload(overrides = {}) {
+  return {
+    contract_version: 1,
+    profile: { id: 'user-1', role: 'admin' },
+    capabilities: {
+      inventory_write: true,
+      fields_manage: true,
+      access_manage: true,
+    },
+    field_definitions: [],
+    equipment: [{ equipment_id: 1, equipment_name: 'Microscope' }],
+    accessories: [{ accessory_id: 2, accessory_name: 'Stage' }],
+    consumables: [{ consumable_id: 3, name: 'Probe' }],
+    staff: [],
+    vendors: [],
+    ...overrides,
+  };
+}
+
+test('normalizes a valid workspace response', () => {
+  const workspace = validateWorkspace(workspacePayload());
+
+  assert.equal(workspace.contractVersion, 1);
+  assert.deepEqual(workspace.profile, { id: 'user-1', role: 'admin' });
+  assert.deepEqual(workspace.capabilities, {
+    inventoryWrite: true,
+    fieldsManage: true,
+    accessManage: true,
+  });
+  assert.equal(workspace.records.equipment.length, 1);
+  assert.equal(workspace.records.accessory.length, 1);
+  assert.equal(workspace.records.consumable.length, 1);
+});
+
+test('rejects an unsupported contract version', () => {
+  assert.throws(
+    () => validateWorkspace(workspacePayload({ contract_version: 2 })),
+    /contract is not supported/
+  );
+});
+
+test('rejects an unknown inventory role', () => {
+  assert.throws(
+    () => validateWorkspace(workspacePayload({ profile: { id: 'user-1', role: 'owner' } })),
+    /profile returned by the database is invalid/
+  );
+});
+
+test('rejects duplicate record identifiers', () => {
+  assert.throws(
+    () => validateWorkspace(workspacePayload({
+      equipment: [
+        { equipment_id: 1, equipment_name: 'Microscope' },
+        { equipment_id: 1, equipment_name: 'Profiler' },
+      ],
+    })),
+    /duplicate equipment ID/
+  );
+});
+
+test('rejects a missing required record collection', () => {
+  const payload = workspacePayload();
+  delete payload.consumables;
+
+  assert.throws(
+    () => validateWorkspace(payload),
+    /workspace consumables returned by the database is invalid/
+  );
+});
+
+test('reads category-specific record identifiers', () => {
+  assert.equal(recordId('equipment', { equipment_id: 9 }), '9');
+  assert.equal(recordId('accessory', { accessory_id: 8 }), '8');
+  assert.equal(recordId('consumable', { consumable_id: 7 }), '7');
+  assert.equal(recordId('equipment', {}), '');
+});

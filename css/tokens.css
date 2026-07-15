@@ -1,6 +1,3 @@
-/* NAU brand palette + spacing scale as CSS custom properties.
-   Light values live on :root; [data-theme="dark"] overrides the
-   surface/text/border set only. Brand colors stay constant in both. */
 :root {
   --color-primary: #002454;
   --color-accent: #FAC01A;
@@ -20,8 +17,6 @@
   --color-border-strong: #C9D0D9;
   --color-link: var(--color-secondary-blue);
 
-  /* Identifiers on an equipment record (asset tags, serials, dates, dollar
-     figures) are set in mono — reads as instrument nameplate, not app text. */
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 
   --status-operational: var(--color-secondary-green);
