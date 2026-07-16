@@ -11,6 +11,7 @@ const SAVE_FUNCTIONS = Object.freeze({
   consumable: 'save_consumable_record_v1',
 });
 
+const INVENTORY_MUTATION_TIMEOUT_MS = 15_000;
 const THEME_KEY = 'nau_inventory_theme';
 
 let workspace = null;
@@ -94,12 +95,15 @@ export async function saveInventoryRecord(category, {
     throw new Error('The inventory save request is invalid.');
   }
 
-  const { data, error } = await supabase.rpc(functionName, {
-    p_id: id,
-    p_expected_updated_at: expectedUpdatedAt,
-    p_patch: patch,
-  });
-  if (error) throw inventoryMutationError(`Unable to save this ${category}`, error);
+  const data = await executeInventoryMutation(
+    supabase.rpc(functionName, {
+      p_id: id,
+      p_expected_updated_at: expectedUpdatedAt,
+      p_patch: patch,
+    }),
+    `Unable to save this ${category}`,
+    { draftPreserved: true }
+  );
 
   const savedRecord = validateCanonicalRecord(category, data);
   acceptCanonicalRecord(category, savedRecord);
@@ -111,12 +115,14 @@ export async function archiveInventoryRecord(category, id, expectedUpdatedAt) {
     throw new Error('The archive request is invalid.');
   }
 
-  const { data, error } = await supabase.rpc('archive_inventory_record_v1', {
-    p_entity_type: category,
-    p_id: id,
-    p_expected_updated_at: expectedUpdatedAt,
-  });
-  if (error) throw inventoryMutationError(`Unable to archive this ${category}`, error);
+  const data = await executeInventoryMutation(
+    supabase.rpc('archive_inventory_record_v1', {
+      p_entity_type: category,
+      p_id: id,
+      p_expected_updated_at: expectedUpdatedAt,
+    }),
+    `Unable to archive this ${category}`
+  );
 
   removeCachedRecord(category, id);
   return data;
@@ -140,7 +146,7 @@ function buildRecordMaps(records) {
 }
 
 function acceptCanonicalRecord(category, savedRecord) {
-  if (!workspace) throw new Error('Inventory must be loaded before records can be saved.');
+  if (!workspace) throw new Error('Inventory must be loaded before items can be saved.');
   const id = recordId(category, savedRecord);
   const current = recordMaps[category].get(id) ?? null;
   const rows = workspace.records[category];
@@ -287,19 +293,45 @@ function publicDatabaseError(action, error) {
   return new Error(`${action}. Try again.`);
 }
 
-function inventoryMutationError(action, error) {
+async function executeInventoryMutation(query, action, options) {
+  try {
+    const { data, error } = await query
+      .abortSignal(AbortSignal.timeout(INVENTORY_MUTATION_TIMEOUT_MS));
+    if (error) throw inventoryMutationError(action, error, options);
+    return data;
+  } catch (error) {
+    if (error?.name === 'InventoryMutationError') throw error;
+    throw inventoryMutationError(action, error, options);
+  }
+}
+
+function inventoryMutationError(action, error, { draftPreserved = false } = {}) {
   logDatabaseFailure(action, error);
-  const messages = {
-    '40001': 'This record changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
-    '42501': 'Your account no longer has permission to change inventory records.',
-    'P0002': 'This record no longer exists in the active inventory.',
-    '23503': 'One of the selected related records is no longer available.',
-    '23505': 'One of the selected accessories is assigned to another equipment record.',
-    '55000': 'This record is already archived and cannot be changed.',
-  };
-  const mutationError = new Error(messages[error?.code] ?? `${action}. Check the values and try again.`);
+  let message;
+  if (isRequestTimeout(error)) {
+    const guidance = draftPreserved ? 'Your draft is still here. Try again.' : 'Try again.';
+    message = `${action} timed out. ${guidance}`;
+  } else {
+    const messages = {
+      '40001': 'This item changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
+      '42501': 'Your account no longer has permission to change inventory items.',
+      'P0002': 'This item is no longer in the active inventory.',
+      '23503': 'One of the selected related items is no longer available.',
+      '23505': 'One of the selected accessories is assigned to different equipment.',
+      '55000': 'This item is already archived and cannot be changed.',
+    };
+    message = messages[error?.code] ?? `${action}. Check the values and try again.`;
+  }
+  const mutationError = new Error(message);
+  mutationError.name = 'InventoryMutationError';
   mutationError.code = error?.code ?? null;
   return mutationError;
+}
+
+function isRequestTimeout(error) {
+  return [error?.name, error?.message, error?.details]
+    .filter(Boolean)
+    .some((value) => /abort|timeout/i.test(String(value)));
 }
 
 function logDatabaseFailure(action, error) {

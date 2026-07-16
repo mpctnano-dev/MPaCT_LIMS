@@ -7,7 +7,6 @@ const equipmentSections = [
   {
     title: 'Identification',
     fields: [
-      field('Record ID', 'equipment_id', 'id'),
       field('Equipment photo', 'equipment_photo', 'image'),
       field('Asset tag', 'asset_tag', 'id'),
       field('Equipment name', 'equipment_name'),
@@ -74,7 +73,7 @@ const equipmentSections = [
       field('Warranty expiration', 'financial.warranty_expiration_date', 'date'),
       field('Quotation', 'financial.quotation', 'url'),
       field('Associated project or grant', 'financial.associated_project_or_grant'),
-      field('Financial record updated', 'financial.updated_at', 'timestamp'),
+      field('Financial information updated', 'financial.updated_at', 'timestamp'),
     ],
   },
   {
@@ -85,7 +84,7 @@ const equipmentSections = [
       field('Last calibration', 'maintenance.last_calibration_date', 'date'),
       field('Next calibration due', 'maintenance.next_calibration_due_date', 'date'),
       field('Additional notes', 'maintenance.additional_notes', 'longtext'),
-      field('Maintenance record updated', 'maintenance.updated_at', 'timestamp'),
+      field('Maintenance information updated', 'maintenance.updated_at', 'timestamp'),
     ],
   },
   {
@@ -96,11 +95,11 @@ const equipmentSections = [
       field('Next inspection due', 'compliance.next_inspection_due_date', 'date'),
       field('License expiration', 'compliance.license_expiration_date', 'date'),
       field('Required operator training', 'compliance.required_operator_training', 'boolean'),
-      field('Compliance record updated', 'compliance.updated_at', 'timestamp'),
+      field('Compliance information updated', 'compliance.updated_at', 'timestamp'),
     ],
   },
   {
-    title: 'Record metadata',
+    title: 'History',
     fields: [
       field('Created', 'created_at', 'timestamp'),
       field('Last updated', 'updated_at', 'timestamp'),
@@ -112,7 +111,6 @@ const accessorySections = [
   {
     title: 'Identification',
     fields: [
-      field('Record ID', 'accessory_id', 'id'),
       field('Accessory photo', 'accessory_photo', 'image'),
       field('Accessory name', 'accessory_name'),
       field('Asset tag', 'asset_tag', 'id'),
@@ -160,7 +158,7 @@ const accessorySections = [
     ],
   },
   {
-    title: 'Record metadata',
+    title: 'History',
     fields: [
       field('Created', 'created_at', 'timestamp'),
       field('Last updated', 'updated_at', 'timestamp'),
@@ -172,7 +170,6 @@ const consumableSections = [
   {
     title: 'Identification',
     fields: [
-      field('Record ID', 'consumable_id', 'id'),
       field('Consumable photo', 'consumable_photo', 'image'),
       field('Name', 'name'),
       field('Type', 'consumable_type'),
@@ -215,7 +212,7 @@ const consumableSections = [
     ],
   },
   {
-    title: 'Record metadata',
+    title: 'History',
     fields: [
       field('Created', 'created_at', 'timestamp'),
       field('Last updated', 'updated_at', 'timestamp'),

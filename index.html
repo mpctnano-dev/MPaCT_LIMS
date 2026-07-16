@@ -4,22 +4,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <title>MPaCT Lab Inventory</title>
+  <title>NAU | MPaCT Lab Inventory</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/inventory.css">
 </head>
 <body>
   <header class="app-header">
-    <a class="brand-lockup" href="#inventory-app" aria-label="MPaCT Nano lab inventory home">
-      <span class="brand-mark" aria-hidden="true">M</span>
-      <span>
-        <span class="app-kicker">MPaCT Nano</span>
-        <span class="app-title">Lab Inventory</span>
-      </span>
+    <a class="brand-lockup" href="#inventory-app" aria-label="NAU MPaCT lab inventory home">
+      <img class="brand-logo" src="assets/brand/nau-horizontal-wordmark.png" alt="Northern Arizona University" width="678" height="120">
+      <span class="brand-product">MPaCT Lab Inventory</span>
     </a>
     <div class="header-actions">
-      <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to dark theme">Moon</button>
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to dark theme">
+        <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path class="theme-icon-moon" d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 8.5 8.5 0 1 0 20.4 15.2Z"></path>
+          <g class="theme-icon-sun">
+            <circle cx="12" cy="12" r="3.5"></circle>
+            <path d="M12 2V4M12 20V22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12H4M20 12H22M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9"></path>
+          </g>
+        </svg>
+      </button>
       <button id="account-button" class="account-button" type="button" aria-label="Open account menu" aria-expanded="false" aria-controls="account-popover" hidden>
         <span id="account-avatar" aria-hidden="true">?</span>
       </button>
@@ -31,66 +38,82 @@
             <span id="account-role"></span>
           </div>
         </div>
-        <p class="account-mode">Inventory is read only in this release.</p>
+        <p id="account-mode" class="account-mode"></p>
         <button id="sign-out-btn" class="account-action" type="button">Sign out</button>
       </section>
     </div>
   </header>
 
   <main id="auth-screen" class="auth-screen">
-    <form id="sign-in-form" class="auth-form">
-      <p class="auth-eyebrow">Authorized lab staff</p>
-      <h1>Open the inventory ledger</h1>
-      <p class="auth-copy">Sign in with the account issued for MPaCT LIMS.</p>
-      <div class="auth-field">
-        <label for="sign-in-email">Email</label>
-        <input id="sign-in-email" name="email" type="email" autocomplete="username" required>
-      </div>
-      <div class="auth-field">
-        <label for="sign-in-password">Password</label>
-        <input id="sign-in-password" name="password" type="password" autocomplete="current-password" required>
-      </div>
-      <button class="btn btn-primary auth-submit" type="submit">Sign in</button>
-      <p id="sign-in-error" class="form-error" role="alert" hidden></p>
-    </form>
+    <div class="auth-layout">
+      <section class="auth-context" aria-labelledby="auth-heading">
+        <p class="auth-university">Northern Arizona University</p>
+        <h1 id="auth-heading">MPaCT lab inventory</h1>
+        <p class="auth-context-copy">Shared inventory for laboratory equipment, accessories, and consumables.</p>
+        <p class="auth-access-note">Authorized staff access</p>
+      </section>
+      <form id="sign-in-form" class="auth-form">
+        <p class="auth-eyebrow">Secure access</p>
+        <h2>Sign in</h2>
+        <p class="auth-copy">Use your authorized MPaCT account to continue.</p>
+        <div class="auth-field">
+          <label for="sign-in-email">Email</label>
+          <input id="sign-in-email" name="email" type="email" autocomplete="username" required>
+        </div>
+        <div class="auth-field">
+          <label for="sign-in-password">Password</label>
+          <input id="sign-in-password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn-primary auth-submit" type="submit">Sign in</button>
+        <p id="sign-in-error" class="form-error" role="alert" hidden></p>
+      </form>
+    </div>
   </main>
 
   <main id="inventory-app" class="inventory-app" hidden>
     <section class="workspace-heading" aria-labelledby="workspace-title">
       <div>
-        <p class="workspace-kicker">Inventory workspace</p>
-        <h1 id="workspace-title">Lab assets and supplies</h1>
+        <p class="workspace-kicker">MPaCT laboratory operations</p>
+        <h1 id="workspace-title">MPaCT inventory</h1>
       </div>
       <p id="workspace-summary" class="workspace-summary" aria-live="polite">Loading inventory.</p>
     </section>
 
-    <nav class="category-tabs" role="tablist" aria-label="Inventory category">
-      <button type="button" class="category-tab active" role="tab" id="tab-equipment" aria-selected="true" data-category="equipment">
-        <span>Equipment</span><span class="tab-count" data-count="equipment">0</span>
-      </button>
-      <button type="button" class="category-tab" role="tab" id="tab-accessory" aria-selected="false" data-category="accessory">
-        <span>Accessories</span><span class="tab-count" data-count="accessory">0</span>
-      </button>
-      <button type="button" class="category-tab" role="tab" id="tab-consumable" aria-selected="false" data-category="consumable">
-        <span>Consumables</span><span class="tab-count" data-count="consumable">0</span>
-      </button>
-    </nav>
-
     <section class="ledger" aria-labelledby="category-heading">
-      <header class="ledger-toolbar">
-        <div>
-          <p class="ledger-label">Current register</p>
-          <h2 id="category-heading">Equipment</h2>
-        </div>
-        <div class="search-control">
-          <label for="inventory-search">Search this register</label>
-          <input id="inventory-search" type="search" autocomplete="off" placeholder="Name, status, location, ID">
-        </div>
-      </header>
+      <div class="inventory-controls">
+        <nav class="category-tabs" role="tablist" aria-label="Inventory category">
+          <button type="button" class="category-tab active" role="tab" id="tab-equipment" aria-selected="true" data-category="equipment">
+            <span>Equipment</span><span class="tab-count" data-count="equipment">0</span>
+          </button>
+          <button type="button" class="category-tab" role="tab" id="tab-accessory" aria-selected="false" data-category="accessory">
+            <span>Accessories</span><span class="tab-count" data-count="accessory">0</span>
+          </button>
+          <button type="button" class="category-tab" role="tab" id="tab-consumable" aria-selected="false" data-category="consumable">
+            <span>Consumables</span><span class="tab-count" data-count="consumable">0</span>
+          </button>
+        </nav>
+
+        <header class="ledger-toolbar">
+          <div class="ledger-heading">
+            <p class="ledger-label">Current inventory</p>
+            <h2 id="category-heading">Equipment</h2>
+          </div>
+          <div class="ledger-controls">
+            <div class="search-control">
+              <label for="inventory-search">Search inventory</label>
+              <input id="inventory-search" type="search" autocomplete="off" placeholder="Name, status, location, ID">
+            </div>
+            <div class="ledger-actions">
+              <button id="refresh-inventory" class="btn btn-secondary" type="button" aria-label="Refresh inventory">Refresh</button>
+              <button id="add-record" class="btn btn-primary" type="button" hidden></button>
+            </div>
+          </div>
+        </header>
+      </div>
 
       <div id="workspace-error" class="workspace-message error" role="alert" hidden></div>
-      <div id="workspace-loading" class="workspace-message">Loading the database register.</div>
-      <div id="record-list" class="record-list" role="list" aria-label="Inventory records" hidden></div>
+      <div id="workspace-loading" class="workspace-message">Loading inventory.</div>
+      <div id="record-list" class="record-list" role="list" aria-label="Inventory items" hidden></div>
     </section>
   </main>
 
@@ -98,11 +121,23 @@
     <div class="record-shell">
       <header class="record-toolbar">
         <button id="record-back" class="record-back" type="button" hidden>Back</button>
-        <p id="record-context">Database record</p>
-        <button id="record-close" class="record-close" type="button" aria-label="Close record">Close</button>
+        <p id="record-context">Inventory details</p>
+        <button id="record-close" class="record-close" type="button" aria-label="Close details">Close</button>
       </header>
       <div id="record-content" class="record-content"></div>
     </div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <form id="confirm-form" class="confirm-panel" method="dialog">
+      <p class="confirm-label">Please confirm</p>
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-message"></p>
+      <div class="confirm-actions">
+        <button id="confirm-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="confirm-submit" class="btn btn-danger" type="submit"></button>
+      </div>
+    </form>
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden></div>

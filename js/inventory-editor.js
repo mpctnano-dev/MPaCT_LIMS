@@ -316,7 +316,18 @@ function configureField(definition, category, workspace, record) {
   if (definition.type === 'equipment') configured.options = recordOptions(workspace.records.equipment, 'equipment_id', 'equipment_name');
   if (definition.type === 'equipment-list') configured.options = recordOptions(workspace.records.equipment, 'equipment_id', 'equipment_name');
   if (definition.type === 'consumable-list') configured.options = recordOptions(workspace.records.consumable, 'consumable_id', 'name');
-  if (definition.type === 'accessory-list') configured.options = recordOptions(workspace.records.accessory, 'accessory_id', 'accessory_name');
+  if (definition.type === 'accessory-list') {
+    configured.options = workspace.records.accessory.map((accessory) => {
+      const assignedElsewhere = accessory.equipment_id != null
+        && String(accessory.equipment_id) !== String(record.equipment_id ?? '');
+      return {
+        value: String(accessory.accessory_id),
+        label: accessory.accessory_name || 'Unnamed accessory',
+        disabled: assignedElsewhere,
+        note: assignedElsewhere ? `Assigned to ${accessory.equipment_name || 'other equipment'}` : null,
+      };
+    });
+  }
   if (definition.type === 'status') configured.options = statusOptions(workspace, category, record.status);
   return configured;
 }
@@ -347,7 +358,7 @@ function lookupOptions(records, idKey) {
 function recordOptions(records, idKey, nameKey) {
   return records.map((record) => ({
     value: String(record[idKey]),
-    label: record[nameKey] || `Record ${record[idKey]}`,
+    label: record[nameKey] || 'Unnamed item',
   }));
 }
 
@@ -394,7 +405,7 @@ function coerceFieldValue(fieldDefinition, rawValue) {
   if (fieldDefinition.type === 'boolean') {
     if (value === true || value === 'true') return true;
     if (value === false || value === 'false') return false;
-    throw new Error(`${fieldDefinition.label} must be Yes, No, or Not recorded.`);
+    throw new Error(`${fieldDefinition.label} must be Yes, No, or Not provided.`);
   }
   if (['staff', 'vendor', 'equipment'].includes(fieldDefinition.type)) return positiveInteger(value);
   if (fieldDefinition.type === 'text-list') {
@@ -430,7 +441,7 @@ function normalizeExistingValue(fieldDefinition, value) {
 
 function positiveInteger(value) {
   const number = Number(value);
-  if (!Number.isSafeInteger(number) || number <= 0) throw new Error('A related record selection is invalid.');
+  if (!Number.isSafeInteger(number) || number <= 0) throw new Error('A related item selection is invalid.');
   return number;
 }
 

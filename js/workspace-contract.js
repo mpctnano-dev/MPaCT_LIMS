@@ -54,13 +54,13 @@ export function recordId(category, record) {
 }
 
 export function validateCanonicalRecord(category, payload) {
-  assertObject(payload, `${category} record`);
+  assertObject(payload, `${category} item`);
   if (!RECORD_ID_KEYS[category]) throw new Error(`Unknown inventory category: ${category}`);
   if (!recordId(category, payload)) {
-    throw new Error(`The saved ${category} record is missing its database ID.`);
+    throw new Error(`The saved ${category} item is missing its database ID.`);
   }
   if (typeof payload.updated_at !== 'string' || !payload.updated_at) {
-    throw new Error(`The saved ${category} record is missing its update timestamp.`);
+    throw new Error(`The saved ${category} item is missing its update timestamp.`);
   }
   return payload;
 }
@@ -68,9 +68,9 @@ export function validateCanonicalRecord(category, payload) {
 function assertUniqueRecordIds(category, rows) {
   const seen = new Set();
   for (const row of rows) {
-    assertObject(row, `${category} record`);
+    assertObject(row, `${category} item`);
     const id = recordId(category, row);
-    if (!id) throw new Error(`An ${category} record is missing its database ID.`);
+    if (!id) throw new Error(`An ${category} item is missing its database ID.`);
     if (seen.has(id)) throw new Error(`The inventory response contains a duplicate ${category} ID.`);
     seen.add(id);
   }
