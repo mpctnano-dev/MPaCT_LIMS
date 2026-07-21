@@ -1,6 +1,6 @@
 begin;
 
-select plan(18);
+select plan(21);
 
 insert into auth.users (
   instance_id, id, aud, role, email, created_at, updated_at
@@ -124,15 +124,54 @@ select set_config(
 
 select throws_ok(
   $$
+    select public.save_accessory_record_v1(
+      (select accessory_id from archive_context),
+      (select accessory_updated_at - interval '1 second' from archive_context),
+      '{"status": "Unavailable"}'::jsonb
+    )
+  $$,
+  'PT409',
+  'Accessory record changed since it was loaded',
+  'stale accessory updates are rejected as conflicts'
+);
+
+select throws_ok(
+  $$
     select public.archive_inventory_record_v1(
       'equipment',
       (select equipment_id from archive_context),
       (select equipment_updated_at - interval '1 second' from archive_context)
     )
   $$,
-  '40001',
+  'PT409',
   'Equipment record changed since it was loaded',
   'stale archive requests are rejected'
+);
+
+select throws_ok(
+  $$
+    select public.archive_inventory_record_v1(
+      'accessory',
+      (select accessory_id from archive_context),
+      (select accessory_updated_at - interval '1 second' from archive_context)
+    )
+  $$,
+  'PT409',
+  'Accessory record changed since it was loaded',
+  'stale accessory archive requests are rejected as conflicts'
+);
+
+select throws_ok(
+  $$
+    select public.archive_inventory_record_v1(
+      'consumable',
+      (select consumable_id from archive_context),
+      (select consumable_updated_at - interval '1 second' from archive_context)
+    )
+  $$,
+  'PT409',
+  'Consumable record changed since it was loaded',
+  'stale consumable archive requests are rejected as conflicts'
 );
 
 update archive_context

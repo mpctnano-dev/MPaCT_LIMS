@@ -275,7 +275,7 @@ select throws_ok(
       '{"status": "Unavailable"}'::jsonb
     )
   $$,
-  '40001',
+  'PT409',
   'Equipment record changed since it was loaded',
   'stale equipment updates are rejected'
 );

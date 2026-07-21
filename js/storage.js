@@ -313,6 +313,7 @@ function inventoryMutationError(action, error, { draftPreserved = false } = {}) 
     message = `${action} timed out. ${guidance}`;
   } else {
     const messages = {
+      'PT409': 'This item changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
       '40001': 'This item changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
       '42501': 'Your account no longer has permission to change inventory items.',
       'P0002': 'This item is no longer in the active inventory.',

@@ -148,7 +148,7 @@ select throws_ok(
       '{"status": "Available"}'::jsonb
     )
   $$,
-  '40001',
+  'PT409',
   'Consumable record changed since it was loaded',
   'stale updates are rejected'
 );
