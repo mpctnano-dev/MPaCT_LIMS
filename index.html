@@ -103,16 +103,44 @@
               <label for="inventory-search">Search inventory</label>
               <input id="inventory-search" type="search" autocomplete="off" placeholder="Name, status, location, ID">
             </div>
+            <div class="filter-cluster">
+              <button id="filter-toggle" class="filter-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="filter-popover">
+                <svg class="filter-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 5h18M6 12h12M10 19h4"></path>
+                </svg>
+                <span>Filters</span>
+                <span id="filter-count" class="filter-count" aria-hidden="true" hidden>0</span>
+              </button>
+              <div id="filter-popover" class="filter-popover" role="group" aria-label="Filter inventory" hidden>
+                <div class="filter-field">
+                  <label for="filter-location">Location</label>
+                  <select id="filter-location">
+                    <option value="">All locations</option>
+                  </select>
+                </div>
+                <div class="filter-field">
+                  <label for="filter-status">Availability</label>
+                  <select id="filter-status">
+                    <option value="">All availability</option>
+                  </select>
+                </div>
+              </div>
+            </div>
             <div class="ledger-actions">
-              <button id="refresh-inventory" class="btn btn-secondary" type="button" aria-label="Refresh inventory">Refresh</button>
+              <button id="refresh-inventory" class="btn btn-secondary" type="button" aria-label="Refresh inventory" title="Refresh inventory">Refresh</button>
               <button id="add-record" class="btn btn-primary" type="button" hidden></button>
             </div>
           </div>
         </header>
       </div>
 
+      <div id="active-filters" class="active-filters" aria-label="Active filters" hidden></div>
+
       <div id="workspace-error" class="workspace-message error" role="alert" hidden></div>
       <div id="workspace-loading" class="workspace-message">Loading inventory.</div>
+      <div class="result-summary">
+        <p id="result-count" class="result-count" role="status" hidden></p>
+      </div>
       <div id="record-list" class="record-list" role="list" aria-label="Inventory items" hidden></div>
     </section>
   </main>

@@ -24,13 +24,9 @@ const equipmentSections = [
       field('Current physical location', 'current_physical_location'),
       field('Department or college owner', 'department_college_owner'),
       field('Current owner', 'current_owner_name'),
-      field('Current owner ID', 'current_owner_id', 'id'),
       field('Custodian', 'custodian_name'),
-      field('Custodian ID', 'custodian_id', 'id'),
       field('Lab director', 'lab_director_name'),
-      field('Lab director ID', 'lab_director_id', 'id'),
       field('Technician', 'technician_name'),
-      field('Technician ID', 'technician_id', 'id'),
     ],
   },
   {
@@ -69,7 +65,6 @@ const equipmentSections = [
       field('Equipment price', 'financial.equipment_price', 'currency'),
       field('Funding source type', 'financial.funding_source_type'),
       field('Primary vendor', 'financial.primary_vendor_name'),
-      field('Primary vendor ID', 'financial.primary_vendor_id', 'id'),
       field('Warranty expiration', 'financial.warranty_expiration_date', 'date'),
       field('Quotation', 'financial.quotation', 'url'),
       field('Associated project or grant', 'financial.associated_project_or_grant'),
@@ -126,13 +121,10 @@ const accessorySections = [
     title: 'Equipment and ownership',
     fields: [
       field('Linked equipment', 'equipment_name'),
-      field('Linked equipment ID', 'equipment_id', 'id'),
       field('Current physical location', 'current_physical_location'),
       field('Department or college owner', 'department_college_owner'),
       field('Current owner', 'current_owner_name'),
-      field('Current owner ID', 'current_owner_id', 'id'),
       field('Custodian', 'custodian_name'),
-      field('Custodian ID', 'custodian_id', 'id'),
       field('Team', 'team'),
       field('Campus', 'campus'),
       field('Storage location', 'storage_location'),
@@ -146,7 +138,6 @@ const accessorySections = [
       field('Unit cost', 'unit_cost', 'currency'),
       field('Total cost', 'total_cost', 'currency'),
       field('Vendor', 'vendor_name'),
-      field('Vendor ID', 'vendor_id', 'id'),
       field('Funding source', 'funding_source'),
     ],
   },
@@ -186,7 +177,6 @@ const consumableSections = [
       field('Campus', 'campus'),
       field('Storage location', 'storage_location'),
       field('Custodian', 'custodian_name'),
-      field('Custodian ID', 'custodian_id', 'id'),
       field('Quantity on hand', 'quantity_on_hand', 'number'),
       field('Minimum required quantity', 'minimum_required_quantity', 'number'),
       field('Unit of measure', 'unit_of_measure'),
@@ -199,7 +189,6 @@ const consumableSections = [
       field('Unit cost', 'unit_cost', 'currency'),
       field('Total cost', 'total_cost', 'currency'),
       field('Vendor', 'vendor_name'),
-      field('Vendor ID', 'vendor_id', 'id'),
       field('Seller', 'seller'),
       field('Funding source', 'funding_source'),
       field('Item link', 'item_link_url', 'url'),
@@ -229,6 +218,7 @@ export const CATEGORY_SCHEMAS = Object.freeze({
     namePath: 'equipment_name',
     statusPath: 'status',
     photoPath: 'equipment_photo',
+    locationPath: 'current_physical_location',
     columns: [
       column('Equipment', 'equipment_name', 'text', true),
       column('Asset tag', 'asset_tag', 'id'),
@@ -246,6 +236,7 @@ export const CATEGORY_SCHEMAS = Object.freeze({
     namePath: 'accessory_name',
     statusPath: 'status',
     photoPath: 'accessory_photo',
+    locationPath: 'current_physical_location',
     columns: [
       column('Accessory', 'accessory_name', 'text', true),
       column('Asset tag', 'asset_tag', 'id'),
@@ -263,6 +254,7 @@ export const CATEGORY_SCHEMAS = Object.freeze({
     namePath: 'name',
     statusPath: 'status',
     photoPath: 'consumable_photo',
+    locationPath: 'storage_location',
     columns: [
       column('Consumable', 'name', 'text', true),
       column('Type', 'consumable_type'),
@@ -278,7 +270,6 @@ export const CATEGORY_SCHEMAS = Object.freeze({
 });
 
 export const DOCUMENT_FIELDS = Object.freeze([
-  field('Document ID', 'document_id', 'id'),
   field('Document type', 'document_type'),
   field('Document URL', 'document_url', 'url'),
   field('Last updated', 'updated_at', 'timestamp'),
@@ -290,7 +281,6 @@ export const SERVICE_LOG_FIELDS = Object.freeze([
   field('Service date', 'date_service_performed', 'date'),
   field('Service type', 'type_of_service'),
   field('Vendor', 'vendor_name'),
-  field('Vendor ID', 'vendor_id', 'id'),
   field('Downtime period', 'downtime_period'),
   field('Cost of service', 'cost_of_service', 'currency'),
   field('Parts used or replaced', 'parts_used_replaced', 'longtext'),
@@ -307,4 +297,22 @@ export function getCategorySchema(category) {
 
 export function readPath(record, path) {
   return path.split('.').reduce((value, key) => value?.[key], record);
+}
+
+export function distinctValues(records, path) {
+  const values = new Set();
+  for (const record of records) {
+    const value = readPath(record, path);
+    if (value != null && String(value).trim() !== '') values.add(String(value));
+  }
+  return [...values].sort((left, right) => left.localeCompare(right));
+}
+
+export function filterRecords(records, { query = '', location = '', status = '' } = {}, schema) {
+  return records.filter((record) => {
+    if (location && String(readPath(record, schema.locationPath) ?? '') !== location) return false;
+    if (status && String(readPath(record, schema.statusPath) ?? '') !== status) return false;
+    if (query && !JSON.stringify(record).toLocaleLowerCase().includes(query)) return false;
+    return true;
+  });
 }

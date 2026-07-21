@@ -130,6 +130,26 @@ test('create omits empty optional values and includes selected relationships', (
   });
 });
 
+test('rejects negative quantities and costs', () => {
+  const sections = getEditorSections('consumable', workspace, { name: 'Probe' });
+  const values = valuesFor(sections, { name: 'Probe' });
+  values.quantity_on_hand = '-3';
+
+  assert.throws(
+    () => buildInventoryPatch('consumable', { name: 'Probe' }, sections, values),
+    /must be 0 or greater/
+  );
+});
+
+test('allows a zero quantity', () => {
+  const record = { name: 'Probe', quantity_on_hand: '5', custom_fields: {}, equipment: [] };
+  const sections = getEditorSections('consumable', workspace, record);
+  const values = valuesFor(sections, record);
+  values.quantity_on_hand = '0';
+
+  assert.deepEqual(buildInventoryPatch('consumable', record, sections, values), { quantity_on_hand: 0 });
+});
+
 test('rejects unsupported URL protocols', () => {
   const sections = getEditorSections('consumable', workspace, { name: 'Probe' });
   const values = valuesFor(sections, { name: 'Probe' });

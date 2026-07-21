@@ -400,6 +400,12 @@ function coerceFieldValue(fieldDefinition, rawValue) {
   if (fieldDefinition.type === 'number') {
     const number = Number(value);
     if (!Number.isFinite(number)) throw new Error(`${fieldDefinition.label} must be a number.`);
+    // Every number field here is a quantity, cost, or price — negatives are nonsensical.
+    // A future field that genuinely allows negatives can opt out with min: null.
+    const minimum = fieldDefinition.min === undefined ? 0 : fieldDefinition.min;
+    if (minimum != null && number < minimum) {
+      throw new Error(`${fieldDefinition.label} must be ${minimum} or greater.`);
+    }
     return number;
   }
   if (fieldDefinition.type === 'boolean') {

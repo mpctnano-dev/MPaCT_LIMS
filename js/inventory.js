@@ -23,6 +23,8 @@ import {
   SERVICE_LOG_FIELDS,
   getCategorySchema,
   readPath,
+  filterRecords,
+  distinctValues,
 } from './workspace-schema.js';
 
 const currencyFormatter = new Intl.NumberFormat('en-US', {
@@ -51,11 +53,13 @@ const state = {
   email: '',
   loadedAt: null,
   query: '',
+  filters: { location: '', status: '' },
   activeRecord: null,
   recordHistory: [],
   lastFocusedElement: null,
   recordMode: 'view',
   editorSections: [],
+  editingSection: null,
   saving: false,
 };
 
@@ -77,6 +81,13 @@ const workspaceError = document.getElementById('workspace-error');
 const workspaceSummary = document.getElementById('workspace-summary');
 const categoryHeading = document.getElementById('category-heading');
 const searchInput = document.getElementById('inventory-search');
+const locationFilter = document.getElementById('filter-location');
+const statusFilter = document.getElementById('filter-status');
+const filterToggle = document.getElementById('filter-toggle');
+const filterPopover = document.getElementById('filter-popover');
+const filterCount = document.getElementById('filter-count');
+const activeFilters = document.getElementById('active-filters');
+const resultCount = document.getElementById('result-count');
 const refreshInventoryButton = document.getElementById('refresh-inventory');
 const addRecordButton = document.getElementById('add-record');
 const recordList = document.getElementById('record-list');
@@ -148,11 +159,56 @@ searchInput.addEventListener('input', () => {
   renderRecordList();
 });
 
+locationFilter.addEventListener('change', () => {
+  state.filters.location = locationFilter.value;
+  renderRecordList();
+});
+
+statusFilter.addEventListener('change', () => {
+  state.filters.status = statusFilter.value;
+  renderRecordList();
+});
+
+function clearAllFilters() {
+  state.filters = { location: '', status: '' };
+  locationFilter.value = '';
+  statusFilter.value = '';
+  renderRecordList();
+}
+
+function setFilterPopover(open, { focusToggle = false } = {}) {
+  filterPopover.hidden = !open;
+  filterToggle.setAttribute('aria-expanded', String(open));
+  if (open) {
+    locationFilter.focus();
+  } else if (focusToggle) {
+    filterToggle.focus();
+  }
+}
+
+filterToggle.addEventListener('click', () => setFilterPopover(filterPopover.hidden));
+
+filterPopover.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setFilterPopover(false, { focusToggle: true });
+});
+
+// Light-dismiss: a click anywhere outside the filter cluster closes the popover.
+document.addEventListener('click', (event) => {
+  if (!filterPopover.hidden && !event.target.closest('.filter-cluster')) {
+    setFilterPopover(false);
+  }
+});
+
 refreshInventoryButton.addEventListener('click', refreshWorkspace);
 addRecordButton.addEventListener('click', () => openCreateRecord(state.category));
 
 recordClose.addEventListener('click', requestRecordClose);
-recordBack.addEventListener('click', () => {
+recordBack.addEventListener('click', async () => {
+  if (!await discardActiveSectionEdit({
+    title: 'Leave this item?',
+    message: 'Unsaved changes in this section will be discarded.',
+    confirmLabel: 'Leave and discard',
+  })) return;
   const previous = state.recordHistory.pop();
   if (!previous) return;
   showRecord(previous.category, previous.id, { pushCurrent: false });
@@ -163,6 +219,7 @@ recordDialog.addEventListener('close', () => {
   state.recordHistory = [];
   state.recordMode = 'view';
   state.editorSections = [];
+  state.editingSection = null;
   state.saving = false;
   recordContent.replaceChildren();
   if (state.lastFocusedElement?.isConnected) state.lastFocusedElement.focus();
@@ -248,10 +305,35 @@ function switchCategory(category) {
   state.category = category;
   state.query = '';
   searchInput.value = '';
+  state.filters = { location: '', status: '' };
   syncCategoryTabs();
   syncWriteControls();
   renderRecordList();
   searchInput.focus();
+}
+
+function syncFilterOptions() {
+  const schema = getCategorySchema(state.category);
+  const records = getRecords(state.category);
+  fillFilterSelect(locationFilter, distinctValues(records, schema.locationPath), state.filters.location);
+  fillFilterSelect(statusFilter, distinctValues(records, schema.statusPath), state.filters.status);
+}
+
+function fillFilterSelect(select, values, selected) {
+  const placeholder = select.options[0];
+  select.replaceChildren(placeholder);
+  for (const value of values) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = value;
+    select.append(option);
+  }
+  // A previously chosen value may no longer exist after a data refresh; fall back to "All".
+  select.value = values.includes(selected) ? selected : '';
+  if (select.value !== selected) {
+    if (select === locationFilter) state.filters.location = select.value;
+    if (select === statusFilter) state.filters.status = select.value;
+  }
 }
 
 function syncCategoryTabs() {
@@ -263,6 +345,7 @@ function syncCategoryTabs() {
     document.querySelector(`[data-count="${category}"]`).textContent = String(getRecords(category).length);
   }
   categoryHeading.textContent = getCategorySchema(state.category).plural;
+  syncFilterOptions();
 }
 
 function syncWorkspaceSummary() {
@@ -279,6 +362,7 @@ function syncWriteControls() {
     const label = `Add ${getCategorySchema(state.category).singular.toLocaleLowerCase()}`;
     addRecordButton.textContent = label;
     addRecordButton.setAttribute('aria-label', label);
+    addRecordButton.title = label;
   }
 }
 
@@ -308,8 +392,8 @@ function renderRecordList() {
   const content = document.createDocumentFragment();
 
   if (records.length === 0) {
-    const message = element('p', 'record-list-empty', state.query
-      ? `No ${schema.plural.toLocaleLowerCase()} match this search.`
+    const message = element('p', 'record-list-empty', hasActiveFilters()
+      ? `No ${schema.plural.toLocaleLowerCase()} match these filters.`
       : `No ${schema.plural.toLocaleLowerCase()} are available.`);
     content.append(message);
   } else {
@@ -319,16 +403,70 @@ function renderRecordList() {
   }
   recordList.replaceChildren(content);
 
-  const scope = records.length === getRecords(state.category).length
+  const total = getRecords(state.category).length;
+  const scope = records.length === total
     ? `${records.length} ${records.length === 1 ? 'item' : 'items'}`
-    : `${records.length} of ${getRecords(state.category).length} items`;
+    : `${records.length} of ${total} items`;
   document.querySelector('.ledger-label').textContent = scope;
+  resultCount.textContent = hasActiveFilters() ? `Showing ${scope}` : scope;
+  resultCount.hidden = false;
+  syncFilterActiveState();
+}
+
+function syncFilterActiveState() {
+  locationFilter.classList.toggle('is-active', Boolean(state.filters.location));
+  statusFilter.classList.toggle('is-active', Boolean(state.filters.status));
+  const activeCount = [state.filters.location, state.filters.status].filter(Boolean).length;
+  filterCount.textContent = String(activeCount);
+  filterCount.hidden = activeCount === 0;
+  renderActiveFilters();
+}
+
+function renderActiveFilters() {
+  const chips = [];
+  if (state.filters.location) chips.push(['location', 'Location', state.filters.location, locationFilter]);
+  if (state.filters.status) chips.push(['status', 'Availability', state.filters.status, statusFilter]);
+
+  if (chips.length === 0) {
+    activeFilters.replaceChildren();
+    activeFilters.hidden = true;
+    return;
+  }
+
+  const nodes = chips.map(([key, label, value, select]) => {
+    const chip = element('span', 'filter-chip');
+    chip.append(element('span', 'filter-chip-label', `${label}: ${value}`));
+    const remove = element('button', 'filter-chip-remove', '×');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Remove ${label} filter: ${value}`);
+    remove.addEventListener('click', () => {
+      state.filters[key] = '';
+      select.value = '';
+      renderRecordList();
+    });
+    chip.append(remove);
+    return chip;
+  });
+
+  const clearAll = element('button', 'filter-clear', 'Clear all');
+  clearAll.type = 'button';
+  clearAll.addEventListener('click', clearAllFilters);
+  nodes.push(clearAll);
+
+  activeFilters.replaceChildren(...nodes);
+  activeFilters.hidden = false;
 }
 
 function filteredRecords() {
-  const records = getRecords(state.category);
-  if (!state.query) return records;
-  return records.filter((record) => JSON.stringify(record).toLocaleLowerCase().includes(state.query));
+  return filterRecords(
+    getRecords(state.category),
+    { query: state.query, location: state.filters.location, status: state.filters.status },
+    getCategorySchema(state.category),
+  );
+}
+
+function hasActiveFilters() {
+  return Boolean(state.query || state.filters.location || state.filters.status);
 }
 
 function createRecordCard(category, record, schema) {
@@ -383,6 +521,7 @@ function showRecord(category, id, { trigger = null, pushCurrent = true } = {}) {
   state.activeRecord = { category, id: String(id) };
   state.recordMode = 'view';
   state.editorSections = [];
+  state.editingSection = null;
   renderRecord(category, record);
   recordBack.hidden = state.recordHistory.length === 0;
   if (!recordDialog.open) recordDialog.showModal();
@@ -392,18 +531,49 @@ function showRecord(category, id, { trigger = null, pushCurrent = true } = {}) {
 
 function renderRecord(category, record) {
   const schema = getCategorySchema(category);
+  const editorSections = getEditorSections(category, getWorkspace(), record);
+  const editableByTitle = new Map(editorSections.map((section) => [section.title, section]));
+  const documentEditor = scopeEditorSection(editableByTitle.get('Document links'), 'Documents');
+  const consumableEditor = scopeEditorSection(
+    editableByTitle.get('Related inventory'),
+    'Linked consumables',
+    ['consumable_ids']
+  );
+  const accessoryEditor = scopeEditorSection(
+    editableByTitle.get('Related inventory'),
+    'Linked accessories',
+    ['accessory_ids']
+  );
+  const equipmentEditor = scopeEditorSection(
+    editableByTitle.get('Related inventory'),
+    'Linked equipment',
+    ['equipment_ids']
+  );
+  state.editingSection = null;
   recordContext.textContent = schema.singular;
 
   const fragment = document.createDocumentFragment();
-  fragment.append(createRecordHeader(category, record, schema));
+  fragment.append(createRecordHeader(record, schema));
 
   const sectionNodes = schema.sections.map((section, index) => (
-    createRecordSection(section.title, section.fields, record, `base-${index}`)
+    createRecordSection(
+      section.title,
+      section.fields,
+      record,
+      `base-${index}`,
+      editableByTitle.get(section.title) ?? null,
+      category,
+      record
+    )
   ));
 
   const vendorSection = createVendorSection(category, record);
   if (vendorSection) sectionNodes.push(vendorSection);
-  sectionNodes.push(createCustomFieldsSection(category, record));
+  sectionNodes.push(createCustomFieldsSection(
+    category,
+    record,
+    editableByTitle.get('Custom fields') ?? null
+  ));
 
   if (category === 'equipment') {
     sectionNodes.push(createCollectionSection(
@@ -411,7 +581,13 @@ function renderRecord(category, record) {
       record.documents,
       DOCUMENT_FIELDS,
       'document_type',
-      'No documents have been added.'
+      'No documents have been added.',
+      {
+        editorSectionDefinition: documentEditor,
+        category,
+        record,
+        actionLabel: 'Add or edit',
+      }
     ));
     sectionNodes.push(createCollectionSection(
       'Service history',
@@ -420,10 +596,25 @@ function renderRecord(category, record) {
       'work_order_id',
       'No service history has been added.'
     ));
-    sectionNodes.push(createRelationshipSection('Linked consumables', 'consumable', record.consumables));
-    sectionNodes.push(createRelationshipSection('Linked accessories', 'accessory', record.accessories));
+    sectionNodes.push(createRelationshipSection(
+      'Linked consumables',
+      'consumable',
+      record.consumables,
+      { editorSectionDefinition: consumableEditor, category, record }
+    ));
+    sectionNodes.push(createRelationshipSection(
+      'Linked accessories',
+      'accessory',
+      record.accessories,
+      { editorSectionDefinition: accessoryEditor, category, record }
+    ));
   } else if (category === 'consumable') {
-    sectionNodes.push(createRelationshipSection('Linked equipment', 'equipment', record.equipment));
+    sectionNodes.push(createRelationshipSection(
+      'Linked equipment',
+      'equipment',
+      record.equipment,
+      { editorSectionDefinition: equipmentEditor, category, record }
+    ));
   } else if (record.equipment_id != null) {
     sectionNodes.push(createRelationshipSection('Linked equipment', 'equipment', [{
       equipment_id: record.equipment_id,
@@ -444,7 +635,20 @@ function renderRecord(category, record) {
   recordContent.replaceChildren(fragment);
 }
 
-function createRecordHeader(category, record, schema) {
+function scopeEditorSection(sectionDefinition, title, fieldPaths = null) {
+  if (!sectionDefinition) return null;
+  const includedPaths = fieldPaths ? new Set(fieldPaths) : null;
+  const fields = includedPaths
+    ? sectionDefinition.fields.filter((field) => includedPaths.has(field.path))
+    : sectionDefinition.fields;
+  if (fields.length === 0) return null;
+  return {
+    title,
+    fields,
+  };
+}
+
+function createRecordHeader(record, schema) {
   const header = element('header', 'record-masthead');
   const copy = element('div', 'record-masthead-copy');
   copy.append(element('p', 'record-eyebrow', schema.singular));
@@ -458,14 +662,6 @@ function createRecordHeader(category, record, schema) {
     const summary = element('div', 'record-summary-line');
     summary.append(createStatusBadge(status));
     copy.append(summary);
-  }
-  if (getWorkspace().capabilities.inventoryWrite) {
-    const actions = element('div', 'record-masthead-actions');
-    const editButton = element('button', 'btn btn-primary', 'Edit');
-    editButton.type = 'button';
-    editButton.addEventListener('click', () => openRecordEditor(category, record));
-    actions.append(editButton);
-    copy.append(actions);
   }
   header.append(copy);
 
@@ -505,26 +701,15 @@ function openCreateRecord(category) {
   state.recordMode = 'create';
   state.editorSections = getEditorSections(category, getWorkspace(), {});
   recordBack.hidden = true;
-  renderRecordEditor(category, {});
+  renderCreateRecord(category);
   recordDialog.showModal();
   recordContent.scrollTop = 0;
   focusFirstEditorField();
 }
 
-function openRecordEditor(category, record) {
-  if (!getWorkspace()?.capabilities.inventoryWrite) return;
-  state.recordMode = 'edit';
-  state.editorSections = getEditorSections(category, getWorkspace(), record);
-  recordBack.hidden = true;
-  renderRecordEditor(category, record);
-  recordContent.scrollTop = 0;
-  focusFirstEditorField();
-}
-
-function renderRecordEditor(category, record) {
+function renderCreateRecord(category) {
   const schema = getCategorySchema(category);
-  const creating = state.recordMode === 'create';
-  recordContext.textContent = creating ? `New ${schema.singular.toLocaleLowerCase()}` : `Edit ${schema.singular.toLocaleLowerCase()}`;
+  recordContext.textContent = `New ${schema.singular.toLocaleLowerCase()}`;
 
   const form = element('form', 'record-editor');
   form.id = 'record-editor';
@@ -532,26 +717,24 @@ function renderRecordEditor(category, record) {
 
   const masthead = element('header', 'record-masthead editor-masthead');
   const copy = element('div', 'record-masthead-copy');
-  copy.append(element('p', 'record-eyebrow', creating ? `Add ${schema.singular}` : `Edit ${schema.singular}`));
+  copy.append(element('p', 'record-eyebrow', `Add ${schema.singular}`));
   const title = element(
     'h2',
     'record-title',
-    creating ? `New ${schema.singular.toLocaleLowerCase()}` : displayText(readPath(record, schema.namePath))
+    `New ${schema.singular.toLocaleLowerCase()}`
   );
   title.id = 'record-title';
   copy.append(title);
   copy.append(element(
     'p',
     'editor-intro',
-    creating
-      ? 'Enter the known information now. Optional fields can be completed later.'
-      : 'Changes are kept on this page until you save.'
+    'Enter the known information now. Optional fields can be completed later.'
   ));
   masthead.append(copy);
   form.append(masthead);
 
   const sectionNodes = state.editorSections.map((section, index) => (
-    createEditorSection(section, record, index)
+    createEditorSection(section, {}, index)
   ));
   const layout = element('div', 'record-layout editor-layout');
   layout.append(createSectionNavigation(sectionNodes));
@@ -570,7 +753,7 @@ function renderRecordEditor(category, record) {
   const cancelButton = element('button', 'btn btn-secondary', 'Cancel');
   cancelButton.type = 'button';
   cancelButton.addEventListener('click', cancelRecordEditor);
-  const saveButton = element('button', 'btn btn-primary', creating ? `Add ${schema.singular.toLocaleLowerCase()}` : 'Save changes');
+  const saveButton = element('button', 'btn btn-primary', `Add ${schema.singular.toLocaleLowerCase()}`);
   saveButton.type = 'submit';
   actions.append(cancelButton, saveButton);
   footer.append(actions);
@@ -583,40 +766,70 @@ function createEditorSection(sectionDefinition, record, index) {
   section.id = `record-section-edit-${slug(sectionDefinition.title)}-${index}`;
   section.dataset.sectionTitle = sectionDefinition.title;
   section.append(element('h3', 'record-section-title', sectionDefinition.title));
-  const grid = element('div', 'editor-grid');
-  for (const fieldDefinition of sectionDefinition.fields) {
-    grid.append(createEditorField(fieldDefinition, record, index));
-  }
-  section.append(grid);
+  section.append(createEditorFields(sectionDefinition, record, `full-${index}`));
   return section;
 }
 
-function createEditorField(fieldDefinition, record, sectionIndex) {
+function createEditorFields(sectionDefinition, record, idPrefix = slug(sectionDefinition.title)) {
+  const grid = element('div', 'editor-grid');
+  for (const fieldDefinition of sectionDefinition.fields) {
+    grid.append(createEditorField(fieldDefinition, record, idPrefix));
+  }
+  return grid;
+}
+
+function createEditorField(fieldDefinition, record, idPrefix) {
   if (isRelationshipField(fieldDefinition)) {
     return createRelationshipField(fieldDefinition, record);
   }
 
   const wrapper = element('div', `editor-field editor-field-${fieldDefinition.type}`);
   if (['textarea', 'text-list'].includes(fieldDefinition.type)) wrapper.classList.add('editor-field-wide');
-  const inputId = `editor-${sectionIndex}-${slug(fieldDefinition.path)}`;
+  const inputId = `editor-${idPrefix}-${slug(fieldDefinition.path)}`;
   const label = element('label', 'editor-label', fieldDefinition.label);
   label.htmlFor = inputId;
   wrapper.append(label);
+  appendEditorControl(wrapper, fieldDefinition, record, inputId);
+  return wrapper;
+}
 
+function createInlineEditorFields(sectionDefinition, record, idPrefix) {
+  if (sectionDefinition.fields.every(isRelationshipField)) {
+    const relationships = element('div', 'inline-relationship-fields');
+    for (const fieldDefinition of sectionDefinition.fields) {
+      relationships.append(createRelationshipField(fieldDefinition, record));
+    }
+    return relationships;
+  }
+
+  const list = element('div', 'field-list inline-field-list');
+  for (const fieldDefinition of sectionDefinition.fields) {
+    const row = element('div', 'field-row inline-field-row');
+    if (['textarea', 'text-list'].includes(fieldDefinition.type)) row.classList.add('inline-field-wide');
+    const inputId = `editor-${idPrefix}-${slug(fieldDefinition.path)}`;
+    const label = element('label', 'field-label', fieldDefinition.label);
+    label.htmlFor = inputId;
+    const value = element('div', 'field-value inline-field-value');
+    appendEditorControl(value, fieldDefinition, record, inputId);
+    row.append(label, value);
+    list.append(row);
+  }
+  return list;
+}
+
+function appendEditorControl(container, fieldDefinition, record, inputId) {
   const input = createEditorInput(fieldDefinition, record);
   input.id = inputId;
   input.name = fieldDefinition.path;
   if (fieldDefinition.required) input.required = true;
   if (fieldDefinition.maxLength) input.maxLength = fieldDefinition.maxLength;
-  if (fieldDefinition.help) {
-    const help = element('p', 'editor-help', fieldDefinition.help);
-    help.id = `${inputId}-help`;
-    input.setAttribute('aria-describedby', help.id);
-    wrapper.append(input, help);
-  } else {
-    wrapper.append(input);
-  }
-  return wrapper;
+  container.append(input);
+  if (!fieldDefinition.help) return;
+
+  const help = element('p', 'editor-help', fieldDefinition.help);
+  help.id = `${inputId}-help`;
+  input.setAttribute('aria-describedby', help.id);
+  container.append(help);
 }
 
 function createEditorInput(fieldDefinition, record) {
@@ -650,6 +863,8 @@ function createEditorInput(fieldDefinition, record) {
   if (fieldDefinition.type === 'number') {
     input.step = fieldDefinition.step ?? 'any';
     input.inputMode = 'decimal';
+    const minimum = fieldDefinition.min === undefined ? 0 : fieldDefinition.min;
+    if (minimum != null) input.min = String(minimum);
   }
   if (fieldDefinition.type === 'url') input.placeholder = 'https://';
   return input;
@@ -690,29 +905,20 @@ async function submitRecordEditor(event) {
 
   try {
     const category = state.activeRecord.category;
-    const creating = state.recordMode === 'create';
-    const record = creating ? {} : getRecord(category, state.activeRecord.id);
     const patch = buildInventoryPatch(
       category,
-      record,
+      {},
       state.editorSections,
       collectEditorValues(form),
-      { creating }
+      { creating: true }
     );
-    if (!creating && Object.keys(patch).length === 0) {
-      state.recordMode = 'view';
-      renderRecord(category, record);
-      recordBack.hidden = state.recordHistory.length === 0;
-      showToast('No changes to save.');
-      return;
-    }
 
     state.saving = true;
     saveButton.disabled = true;
     status.textContent = 'Saving changes…';
     const savedRecord = await saveInventoryRecord(category, {
-      id: creating ? null : recordId(category, record),
-      expectedUpdatedAt: creating ? null : record.updated_at,
+      id: null,
+      expectedUpdatedAt: null,
       patch,
     });
     state.activeRecord = { category, id: recordId(category, savedRecord) };
@@ -724,7 +930,7 @@ async function submitRecordEditor(event) {
     renderRecord(category, savedRecord);
     recordBack.hidden = state.recordHistory.length === 0;
     recordContent.scrollTop = 0;
-    showToast(creating ? `${getCategorySchema(category).singular} added.` : 'Changes saved.');
+    showToast(`${getCategorySchema(category).singular} added.`);
   } catch (error) {
     status.textContent = error.message;
     status.focus();
@@ -735,13 +941,24 @@ async function submitRecordEditor(event) {
 }
 
 function collectEditorValues(form) {
-  const formData = new FormData(form);
-  return Object.fromEntries(state.editorSections.flatMap((section) => section.fields.map((fieldDefinition) => [
-    fieldDefinition.path,
-    isRelationshipField(fieldDefinition)
-      ? formData.getAll(fieldDefinition.path)
-      : formData.get(fieldDefinition.path) ?? '',
-  ])));
+  return collectFieldValues(form, state.editorSections);
+}
+
+function collectSectionValues(fieldsContainer, sectionDefinition) {
+  return collectFieldValues(fieldsContainer, [sectionDefinition]);
+}
+
+function collectFieldValues(container, sections) {
+  const controls = [...container.querySelectorAll('[name]')];
+  return Object.fromEntries(sections.flatMap((section) => section.fields.map((fieldDefinition) => {
+    const matchingControls = controls.filter((control) => (
+      control.name === fieldDefinition.path && !control.disabled
+    ));
+    const value = isRelationshipField(fieldDefinition)
+      ? matchingControls.filter((control) => control.checked).map((control) => control.value)
+      : matchingControls[0]?.value ?? '';
+    return [fieldDefinition.path, value];
+  })));
 }
 
 async function cancelRecordEditor() {
@@ -753,22 +970,17 @@ async function cancelRecordEditor() {
     danger: true,
   })) return;
 
-  if (state.recordMode === 'create') {
-    recordDialog.close();
-    return;
-  }
-  const { category, id } = state.activeRecord;
-  const record = getRecord(category, id);
-  state.recordMode = 'view';
-  state.editorSections = [];
-  renderRecord(category, record);
-  recordBack.hidden = state.recordHistory.length === 0;
-  recordContent.scrollTop = 0;
+  recordDialog.close();
 }
 
 async function requestRecordClose() {
   if (state.saving) return;
-  if (state.recordMode !== 'view' && editorHasChanges()) {
+  if (!await discardActiveSectionEdit({
+    title: 'Close without saving?',
+    message: 'Unsaved changes in this section will be discarded.',
+    confirmLabel: 'Close and discard',
+  })) return;
+  if (state.recordMode === 'create' && editorHasChanges()) {
     const discard = await confirmAction({
       title: 'Close without saving?',
       message: 'The values in this form have not been sent to the database.',
@@ -784,14 +996,12 @@ function editorHasChanges() {
   const form = document.getElementById('record-editor');
   if (!form || !state.activeRecord) return false;
   try {
-    const creating = state.recordMode === 'create';
-    const record = creating ? {} : getRecord(state.activeRecord.category, state.activeRecord.id);
     const patch = buildInventoryPatch(
       state.activeRecord.category,
-      record,
+      {},
       state.editorSections,
       collectEditorValues(form),
-      { creating }
+      { creating: true }
     );
     return Object.keys(patch).length > 0;
   } catch {
@@ -859,16 +1069,266 @@ function focusFirstEditorField() {
   requestAnimationFrame(() => document.querySelector('#record-editor input, #record-editor select, #record-editor textarea')?.focus());
 }
 
-function createRecordSection(title, fields, source, suffix) {
+async function startSectionEdit(section, definition, category, record, editButton) {
+  if (state.saving || state.editingSection?.node === section) return;
+  if (!await discardActiveSectionEdit({
+    title: state.editingSection
+      ? `Discard unsaved changes to ${state.editingSection.title}?`
+      : 'Discard unsaved changes?',
+    message: 'The values in this section have not been sent to the database.',
+    confirmLabel: 'Discard changes',
+  })) return;
+
+  const readBody = section.querySelector('.record-section-body');
+  if (!readBody) return;
+
+  const form = element('form', 'record-section-body section-edit-form');
+  form.id = readBody.id;
+  const fields = createInlineEditorFields(definition, record, `inline-${slug(definition.title)}`);
+  form.append(fields);
+
+  const status = element('p', 'section-edit-status');
+  status.setAttribute('role', 'alert');
+  status.tabIndex = -1;
+
+  const actions = element('div', 'section-edit-actions');
+  const refreshButton = element('button', 'btn btn-secondary section-refresh-button', 'Refresh record');
+  refreshButton.type = 'button';
+  refreshButton.hidden = true;
+  const cancelButton = element('button', 'btn btn-secondary', 'Cancel');
+  cancelButton.type = 'button';
+  const saveButton = element('button', 'btn btn-primary', 'Save section');
+  saveButton.type = 'submit';
+  actions.append(refreshButton, cancelButton, saveButton);
+  form.append(status, actions);
+
+  const editingSection = {
+    title: definition.title,
+    definition,
+    category,
+    record,
+    node: section,
+    readBody,
+    form,
+    fields,
+    editButton,
+    status,
+    refreshButton,
+    saveButton,
+  };
+  state.editingSection = editingSection;
+  editButton.setAttribute('aria-expanded', 'true');
+  readBody.replaceWith(form);
+
+  form.addEventListener('submit', saveSectionEdit);
+  cancelButton.addEventListener('click', cancelSectionEdit);
+  refreshButton.addEventListener('click', refreshSectionRecord);
+  requestAnimationFrame(() => fields.querySelector('input, select, textarea')?.focus());
+}
+
+async function saveSectionEdit(event) {
+  event.preventDefault();
+  const editingSection = state.editingSection;
+  if (!editingSection || event.currentTarget !== editingSection.form || state.saving) return;
+
+  editingSection.status.textContent = '';
+  editingSection.refreshButton.hidden = true;
+  try {
+    const patch = buildInventoryPatch(
+      editingSection.category,
+      editingSection.record,
+      [editingSection.definition],
+      collectSectionValues(editingSection.fields, editingSection.definition),
+      { creating: false }
+    );
+    if (Object.keys(patch).length === 0) {
+      stopSectionEdit({ focusEditButton: true });
+      showToast('No changes to save.');
+      return;
+    }
+
+    state.saving = true;
+    editingSection.saveButton.disabled = true;
+    editingSection.status.textContent = 'Saving changes…';
+    const savedRecord = await saveInventoryRecord(editingSection.category, {
+      id: recordId(editingSection.category, editingSection.record),
+      expectedUpdatedAt: editingSection.record.updated_at,
+      patch,
+    });
+    const savedTitle = editingSection.title;
+    state.activeRecord = {
+      category: editingSection.category,
+      id: String(recordId(editingSection.category, savedRecord)),
+    };
+    syncCategoryTabs();
+    syncWorkspaceSummary();
+    renderRecordList();
+    renderRecord(editingSection.category, savedRecord);
+    recordBack.hidden = state.recordHistory.length === 0;
+    focusSectionEditButton(savedTitle);
+    showToast(`${savedTitle} saved.`);
+  } catch (error) {
+    editingSection.status.textContent = error.message;
+    editingSection.status.focus();
+    editingSection.refreshButton.hidden = !['PT409', '40001'].includes(error.code);
+    showToast(error.message);
+  } finally {
+    state.saving = false;
+    if (editingSection.saveButton.isConnected) editingSection.saveButton.disabled = false;
+  }
+}
+
+async function cancelSectionEdit() {
+  if (state.saving || !state.editingSection) return;
+  if (sectionEditHasChanges() && !await confirmAction({
+    title: `Discard unsaved changes to ${state.editingSection.title}?`,
+    message: 'The values in this section have not been sent to the database.',
+    confirmLabel: 'Discard changes',
+    danger: true,
+  })) return;
+  stopSectionEdit({ focusEditButton: true });
+}
+
+async function refreshSectionRecord() {
+  const editingSection = state.editingSection;
+  if (!editingSection || state.saving) return;
+  const confirmed = await confirmAction({
+    title: 'Refresh this item?',
+    message: 'The latest database values will replace this section draft.',
+    confirmLabel: 'Refresh and discard',
+    danger: true,
+  });
+  if (!confirmed) return;
+
+  editingSection.refreshButton.disabled = true;
+  editingSection.status.textContent = 'Refreshing item…';
+  try {
+    await loadInventory();
+    state.loadedAt = new Date();
+    syncAccountIdentity();
+    syncCategoryTabs();
+    syncWorkspaceSummary();
+    syncWriteControls();
+    renderRecordList();
+    const refreshedRecord = getRecord(editingSection.category, state.activeRecord.id);
+    if (!refreshedRecord) {
+      recordDialog.close();
+      showToast('This item is no longer in the active inventory.');
+      return;
+    }
+    renderRecord(editingSection.category, refreshedRecord);
+    focusSectionEditButton(editingSection.title);
+    showToast('Item refreshed.');
+  } catch (error) {
+    editingSection.status.textContent = error.message;
+    editingSection.status.focus();
+  } finally {
+    if (editingSection.refreshButton.isConnected) editingSection.refreshButton.disabled = false;
+  }
+}
+
+async function discardActiveSectionEdit({ title, message, confirmLabel }) {
+  if (!state.editingSection) return true;
+  if (!sectionEditHasChanges()) {
+    stopSectionEdit();
+    return true;
+  }
+  const discard = await confirmAction({
+    title,
+    message,
+    confirmLabel,
+    danger: true,
+  });
+  if (discard) stopSectionEdit();
+  return discard;
+}
+
+function sectionEditHasChanges() {
+  const editingSection = state.editingSection;
+  if (!editingSection) return false;
+  try {
+    const patch = buildInventoryPatch(
+      editingSection.category,
+      editingSection.record,
+      [editingSection.definition],
+      collectSectionValues(editingSection.fields, editingSection.definition),
+      { creating: false }
+    );
+    return Object.keys(patch).length > 0;
+  } catch {
+    return true;
+  }
+}
+
+function stopSectionEdit({ focusEditButton = false } = {}) {
+  const editingSection = state.editingSection;
+  if (!editingSection) return;
+  editingSection.editButton.setAttribute('aria-expanded', 'false');
+  editingSection.form.replaceWith(editingSection.readBody);
+  state.editingSection = null;
+  if (focusEditButton) requestAnimationFrame(() => editingSection.editButton.focus());
+}
+
+function focusSectionEditButton(title) {
+  requestAnimationFrame(() => {
+    const section = [...recordContent.querySelectorAll('.record-section')]
+      .find((candidate) => candidate.dataset.sectionTitle === title);
+    section?.querySelector('.section-edit-button')?.focus();
+  });
+}
+
+function createRecordSection(
+  title,
+  fields,
+  source,
+  suffix,
+  editorSectionDefinition = null,
+  category = null,
+  record = null
+) {
   const section = element('section', 'record-section');
   section.id = `record-section-${slug(title)}-${suffix}`;
   section.dataset.sectionTitle = title;
-  section.append(element('h3', 'record-section-title', title));
+  section.append(createRecordSectionHeader(
+    section,
+    title,
+    editorSectionDefinition,
+    category,
+    record
+  ));
 
+  const body = element('div', 'record-section-body');
+  body.id = `${section.id}-body`;
   const list = element('dl', 'field-list');
   for (const field of fields) list.append(createFieldRow(field, readPath(source, field.path)));
-  section.append(list);
+  body.append(list);
+  section.append(body);
   return section;
+}
+
+function createRecordSectionHeader(
+  section,
+  title,
+  editorSectionDefinition,
+  category,
+  record,
+  { actionLabel = 'Edit', count = null } = {}
+) {
+  const header = element('div', 'record-section-header');
+  const heading = element('h3', 'record-section-title', title);
+  if (count != null) heading.append(element('span', 'section-count', String(count)));
+  header.append(heading);
+  if (!editorSectionDefinition || !getWorkspace().capabilities.inventoryWrite) return header;
+
+  const editButton = element('button', 'section-edit-button', actionLabel);
+  editButton.type = 'button';
+  editButton.setAttribute('aria-expanded', 'false');
+  editButton.setAttribute('aria-controls', `${section.id}-body`);
+  editButton.addEventListener('click', () => (
+    startSectionEdit(section, editorSectionDefinition, category, record, editButton)
+  ));
+  header.append(editButton);
+  return header;
 }
 
 function createFieldRow(field, value) {
@@ -880,7 +1340,7 @@ function createFieldRow(field, value) {
   return row;
 }
 
-function createCustomFieldsSection(category, record) {
+function createCustomFieldsSection(category, record, editorSectionDefinition = null) {
   const workspace = getWorkspace();
   const definitions = workspace.fieldDefinitions
     .filter((definition) => definition.entity_type === category && definition.storage_kind === 'jsonb')
@@ -900,14 +1360,23 @@ function createCustomFieldsSection(category, record) {
   const section = element('section', 'record-section');
   section.id = `record-section-custom-${category}`;
   section.dataset.sectionTitle = 'Custom fields';
-  section.append(element('h3', 'record-section-title', 'Custom fields'));
+  section.append(createRecordSectionHeader(
+    section,
+    'Custom fields',
+    editorSectionDefinition,
+    category,
+    record
+  ));
+  const body = element('div', 'record-section-body');
+  body.id = `${section.id}-body`;
   if (fields.length === 0) {
-    section.append(element('p', 'section-empty', 'No custom fields are defined.'));
+    body.append(element('p', 'section-empty', 'No custom fields are defined.'));
   } else {
     const list = element('dl', 'field-list');
     for (const field of fields) list.append(createFieldRow(field, values[field.path]));
-    section.append(list);
+    body.append(list);
   }
+  section.append(body);
   return section;
 }
 
@@ -929,16 +1398,37 @@ function createVendorSection(category, record) {
   return createRecordSection('Vendor contact', fields, vendor, `vendor-${vendorId}`);
 }
 
-function createCollectionSection(title, records, fields, headingPath, emptyMessage) {
+function createCollectionSection(
+  title,
+  records,
+  fields,
+  headingPath,
+  emptyMessage,
+  {
+    editorSectionDefinition = null,
+    category = null,
+    record: parentRecord = null,
+    actionLabel = 'Edit',
+  } = {}
+) {
   const section = element('section', 'record-section');
   section.id = `record-section-${slug(title)}`;
   section.dataset.sectionTitle = title;
-  const heading = element('h3', 'record-section-title', title);
-  heading.append(element('span', 'section-count', String(records?.length ?? 0)));
-  section.append(heading);
+  section.append(createRecordSectionHeader(
+    section,
+    title,
+    editorSectionDefinition,
+    category,
+    parentRecord,
+    { actionLabel, count: records?.length ?? 0 }
+  ));
+
+  const body = element('div', 'record-section-body');
+  body.id = `${section.id}-body`;
 
   if (!records?.length) {
-    section.append(element('p', 'section-empty', emptyMessage));
+    body.append(element('p', 'section-empty', emptyMessage));
+    section.append(body);
     return section;
   }
 
@@ -951,20 +1441,35 @@ function createCollectionSection(title, records, fields, headingPath, emptyMessa
     entry.append(list);
     collection.append(entry);
   });
-  section.append(collection);
+  body.append(collection);
+  section.append(body);
   return section;
 }
 
-function createRelationshipSection(title, targetCategory, relatedRecords) {
+function createRelationshipSection(
+  title,
+  targetCategory,
+  relatedRecords,
+  { editorSectionDefinition = null, category = null, record = null } = {}
+) {
   const section = element('section', 'record-section');
   section.id = `record-section-${slug(title)}`;
   section.dataset.sectionTitle = title;
-  const heading = element('h3', 'record-section-title', title);
-  heading.append(element('span', 'section-count', String(relatedRecords?.length ?? 0)));
-  section.append(heading);
+  section.append(createRecordSectionHeader(
+    section,
+    title,
+    editorSectionDefinition,
+    category,
+    record,
+    { actionLabel: 'Add or edit', count: relatedRecords?.length ?? 0 }
+  ));
+
+  const body = element('div', 'record-section-body');
+  body.id = `${section.id}-body`;
 
   if (!relatedRecords?.length) {
-    section.append(element('p', 'section-empty', `No ${title.toLocaleLowerCase()} have been added.`));
+    body.append(element('p', 'section-empty', `No ${title.toLocaleLowerCase()} have been added.`));
+    section.append(body);
     return section;
   }
 
@@ -975,6 +1480,7 @@ function createRelationshipSection(title, targetCategory, relatedRecords) {
     const schema = getCategorySchema(targetCategory);
     const name = displayText(readPath(related, schema.namePath), `${schema.singular} ${id}`);
     const entry = element('article', 'related-entry');
+    entry.append(element('p', 'related-kind', schema.singular));
     const button = element('button', 'related-record', name);
     button.type = 'button';
     button.disabled = !fullRecord;
@@ -983,15 +1489,22 @@ function createRelationshipSection(title, targetCategory, relatedRecords) {
 
     const metadata = relationshipMetadata(targetCategory, related);
     if (metadata.length) {
-      const list = element('dl', 'related-metadata');
+      const list = element('dl', 'related-summary');
       for (const [label, value, type] of metadata) {
-        list.append(createFieldRow({ label, type }, value));
+        if (!hasValue(value)) continue;
+        const item = element('div', `related-summary-item related-summary-${type}`);
+        item.append(element('dt', 'related-summary-label', label));
+        const detail = element('dd', 'related-summary-value');
+        renderFieldValue(detail, value, type);
+        item.append(detail);
+        list.append(item);
       }
-      entry.append(list);
+      if (list.childElementCount) entry.append(list);
     }
     collection.append(entry);
   }
-  section.append(collection);
+  body.append(collection);
+  section.append(body);
   return section;
 }
 
