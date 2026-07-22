@@ -62,6 +62,11 @@ export async function loadInventory() {
 
   const { data, error } = await supabase.rpc('get_inventory_workspace_v1');
   if (error) {
+    const detail = String(error.message ?? error.details ?? '');
+    if (/access revoked/i.test(detail)) {
+      logDatabaseFailure('workspace-load-revoked', error);
+      throw new Error('Your inventory access has been revoked. Contact an administrator.');
+    }
     throw publicDatabaseError(
       'Unable to load inventory. Confirm that this account has inventory access',
       error
@@ -71,6 +76,78 @@ export async function loadInventory() {
   workspace = validateWorkspace(data);
   recordMaps = buildRecordMaps(workspace.records);
   return workspace;
+}
+
+export async function updateOwnProfile({
+  firstName = null,
+  lastName = null,
+  department = null,
+  availability = null,
+} = {}) {
+  const { data, error } = await supabase.rpc('update_own_profile_v1', {
+    p_first_name: firstName,
+    p_last_name: lastName,
+    p_department: department,
+    p_availability: availability,
+    p_clear_first_name: firstName === '',
+    p_clear_last_name: lastName === '',
+    p_clear_department: department === '',
+  });
+  if (error) {
+    const detail = String(error.message ?? error.details ?? '');
+    if (/access revoked/i.test(detail)) {
+      throw new Error('Your inventory access has been revoked. Contact an administrator.');
+    }
+    throw publicDatabaseError('Unable to save your profile', error);
+  }
+
+  if (workspace?.profile && data && typeof data === 'object') {
+    workspace.profile = {
+      ...workspace.profile,
+      email: typeof data.email === 'string' ? data.email : workspace.profile.email,
+      role: typeof data.role === 'string' ? data.role : workspace.profile.role,
+      firstName: typeof data.first_name === 'string' ? data.first_name : workspace.profile.firstName,
+      lastName: typeof data.last_name === 'string' ? data.last_name : workspace.profile.lastName,
+      department: typeof data.department === 'string' ? data.department : workspace.profile.department,
+      availability: typeof data.availability === 'string' ? data.availability : workspace.profile.availability,
+      isActive: data.is_active !== false,
+    };
+  }
+  return data;
+}
+
+export async function manageInventoryUsers(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new Error('The access management request is invalid.');
+  }
+
+  const { data, error } = await supabase.functions.invoke('manage-inventory-users', { body });
+  if (error) {
+    logDatabaseFailure('manage-inventory-users', error);
+    const message = await edgeFunctionErrorMessage(error, data);
+    throw new Error(message);
+  }
+  if (data?.error) {
+    throw new Error(String(data.error));
+  }
+  return data;
+}
+
+async function edgeFunctionErrorMessage(error, data) {
+  if (data?.error) return String(data.error);
+  try {
+    const context = error?.context;
+    if (context && typeof context.json === 'function') {
+      const payload = await context.json();
+      if (payload?.error) return String(payload.error);
+    }
+  } catch {
+    // Fall through to a generic message when the function body is not JSON.
+  }
+  if (error?.message && !/non-2xx|failed to send/i.test(error.message)) {
+    return error.message;
+  }
+  return 'Unable to manage users. Try again.';
 }
 
 export function getWorkspace() {

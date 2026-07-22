@@ -1,4 +1,4 @@
-import { createClient } from 'npm:@supabase/supabase-js@2.110.2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.110.2';
 
 const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -7,8 +7,20 @@ const corsHeaders = {
 };
 
 const roles = new Set(['admin', 'editor', 'viewer']);
+const availabilityValues = new Set(['free', 'busy', 'away']);
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+type ProfileRow = {
+  id: string;
+  role: string;
+  first_name: string | null;
+  last_name: string | null;
+  department: string | null;
+  email: string | null;
+  availability: string | null;
+  is_active: boolean | null;
+};
 
 function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -21,6 +33,72 @@ function requiredEnvironment(name: string) {
   const value = Deno.env.get(name);
   if (!value) throw new Error(`Missing ${name}`);
   return value;
+}
+
+function cleanName(value: unknown, max = 60) {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, max);
+}
+
+function cleanDepartment(value: unknown) {
+  return cleanName(value, 120);
+}
+
+function cleanInviteRedirect(value: unknown, requestOrigin: string | null) {
+  if (typeof value !== 'string' || !requestOrigin) return '';
+  try {
+    const target = new URL(value);
+    const origin = new URL(requestOrigin);
+    const localHost = ['localhost', '127.0.0.1', '::1'].includes(target.hostname);
+    if (target.origin !== origin.origin) return '';
+    if (target.protocol !== 'https:' && !(target.protocol === 'http:' && localHost)) return '';
+    if (!target.pathname.endsWith('/accept-invite.html')) return '';
+    target.search = '';
+    target.hash = '';
+    return target.href;
+  } catch {
+    return '';
+  }
+}
+
+function publicUser(user: {
+  id: string;
+  email?: string;
+  email_confirmed_at?: string | null;
+  last_sign_in_at?: string | null;
+}, profile?: ProfileRow | null) {
+  return {
+    id: user.id,
+    email: profile?.email || user.email || '',
+    role: profile?.role ?? 'viewer',
+    first_name: profile?.first_name ?? '',
+    last_name: profile?.last_name ?? '',
+    department: profile?.department ?? '',
+    availability: profile?.availability ?? 'free',
+    is_active: profile?.is_active !== false,
+    confirmed: Boolean(user.email_confirmed_at),
+    last_sign_in_at: user.last_sign_in_at ?? null,
+  };
+}
+
+async function loadProfileMap(adminClient: SupabaseClient, userIds: string[]) {
+  if (userIds.length === 0) return new Map<string, ProfileRow>();
+  const { data, error } = await adminClient
+    .from('profiles')
+    .select('id,role,first_name,last_name,department,email,availability,is_active')
+    .in('id', userIds);
+  if (error) throw error;
+  return new Map((data as ProfileRow[] | null ?? []).map((row) => [row.id, row]));
+}
+
+function inviteErrorResponse(error: { code?: string; message: string; status?: number }) {
+  if (error.status === 429 || error.code === 'over_email_send_rate_limit') {
+    return response({ error: 'Email sending is temporarily rate-limited. Wait before trying again.' }, 429);
+  }
+  if (error.code === 'email_address_not_authorized') {
+    return response({ error: 'Supabase is not authorized to email this address.' }, 400);
+  }
+  return response({ error: error.message }, 400);
 }
 
 Deno.serve(async (request) => {
@@ -43,46 +121,131 @@ Deno.serve(async (request) => {
 
     const { data: callerProfile, error: callerError } = await adminClient
       .from('profiles')
-      .select('role')
+      .select('role,is_active')
       .eq('id', userData.user.id)
       .single();
-    if (callerError || callerProfile?.role !== 'admin') return response({ error: 'Administrator access required' }, 403);
+    if (
+      callerError
+      || callerProfile?.role !== 'admin'
+      || callerProfile?.is_active !== true
+    ) {
+      return response({ error: 'Administrator access required' }, 403);
+    }
 
     const body = await request.json();
     const action = typeof body?.action === 'string' ? body.action : '';
+    const callerId = userData.user.id;
 
     if (action === 'list') {
-      const { data: authData, error: authError } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      // Lab staff size is small; one page is enough (avoid pagination loops).
+      const { data: authData, error: authError } = await adminClient.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
       if (authError) throw authError;
-      const userIds = authData.users.map((user) => user.id);
-      const { data: profiles, error: profilesError } = userIds.length
-        ? await adminClient.from('profiles').select('id,role').in('id', userIds)
-        : { data: [], error: null };
-      if (profilesError) throw profilesError;
-      const roleById = new Map((profiles ?? []).map((profile) => [profile.id, profile.role]));
+      const users = authData.users ?? [];
+      const profileById = await loadProfileMap(adminClient, users.map((user) => user.id));
       return response({
-        users: authData.users.map((user) => ({
-          id: user.id,
-          email: user.email ?? '',
-          role: roleById.get(user.id) ?? 'viewer',
-          confirmed: Boolean(user.email_confirmed_at),
-        })),
+        users: users.map((user) => publicUser(user, profileById.get(user.id))),
       });
     }
 
     if (action === 'invite') {
       const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
       const role = typeof body?.role === 'string' ? body.role : '';
-      if (email.length > 254 || !emailPattern.test(email)) return response({ error: 'Enter a valid email address' }, 400);
-      if (!roles.has(role)) return response({ error: 'Invalid role' }, 400);
+      const first_name = cleanName(body?.first_name);
+      const last_name = cleanName(body?.last_name);
+      const department = cleanDepartment(body?.department);
+      const redirectTo = cleanInviteRedirect(body?.redirect_to, request.headers.get('Origin'));
 
-      const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email);
-      if (inviteError) return response({ error: inviteError.message }, 400);
-      const { error: profileError } = await adminClient
+      if (email.length > 254 || !emailPattern.test(email)) {
+        return response({ error: 'Enter a valid email address' }, 400);
+      }
+      if (!roles.has(role)) return response({ error: 'Invalid role' }, 400);
+      if (!redirectTo) return response({ error: 'Invalid invite destination' }, 400);
+
+      const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
+        email,
+        { redirectTo },
+      );
+      if (inviteError) return inviteErrorResponse(inviteError);
+
+      const profilePayload = {
+        id: inviteData.user.id,
+        role,
+        email,
+        first_name,
+        last_name,
+        department,
+        availability: 'free',
+        is_active: true,
+      };
+      const { data: profile, error: profileError } = await adminClient
         .from('profiles')
-        .upsert({ id: inviteData.user.id, role }, { onConflict: 'id' });
+        .upsert(profilePayload, { onConflict: 'id' })
+        .select('id,role,first_name,last_name,department,email,availability,is_active')
+        .single();
       if (profileError) throw profileError;
-      return response({ user: { id: inviteData.user.id, email, role, confirmed: false } }, 201);
+
+      return response({
+        user: publicUser(
+          {
+            id: inviteData.user.id,
+            email,
+            email_confirmed_at: null,
+            last_sign_in_at: null,
+          },
+          profile as ProfileRow,
+        ),
+      }, 201);
+    }
+
+    if (action === 'resend-invite') {
+      const userId = typeof body?.userId === 'string' ? body.userId : '';
+      const redirectTo = cleanInviteRedirect(body?.redirect_to, request.headers.get('Origin'));
+      if (!uuidPattern.test(userId)) return response({ error: 'Invalid user ID' }, 400);
+      if (!redirectTo) return response({ error: 'Invalid invite destination' }, 400);
+
+      const { data: targetData, error: targetError } = await adminClient.auth.admin.getUserById(userId);
+      if (targetError || !targetData.user) return response({ error: 'User not found' }, 404);
+      if (targetData.user.email_confirmed_at) {
+        return response({ error: 'Only pending invitations can be resent' }, 409);
+      }
+      const email = targetData.user.email?.trim().toLowerCase() ?? '';
+      if (!email || email.length > 254 || !emailPattern.test(email)) {
+        return response({ error: 'The pending account has no valid email address' }, 409);
+      }
+
+      const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
+        email,
+        { redirectTo },
+      );
+      if (inviteError) return inviteErrorResponse(inviteError);
+
+      const profileById = await loadProfileMap(adminClient, [userId]);
+      return response({ user: publicUser(inviteData.user, profileById.get(userId)) });
+    }
+
+    if (action === 'remove-user') {
+      const userId = typeof body?.userId === 'string' ? body.userId : '';
+      const confirmedEmail = typeof body?.confirm_email === 'string'
+        ? body.confirm_email.trim().toLowerCase()
+        : '';
+      if (!uuidPattern.test(userId)) return response({ error: 'Invalid user ID' }, 400);
+      if (userId === callerId) return response({ error: 'You cannot remove your own account' }, 400);
+      if (confirmedEmail.length > 254 || !emailPattern.test(confirmedEmail)) {
+        return response({ error: 'Confirm the account email before removing it' }, 400);
+      }
+
+      const { data: targetData, error: targetError } = await adminClient.auth.admin.getUserById(userId);
+      if (targetError || !targetData.user) return response({ error: 'User not found' }, 404);
+      if (targetData.user.email?.trim().toLowerCase() !== confirmedEmail) {
+        return response({ error: 'The account email changed. Refresh before removing it.' }, 409);
+      }
+
+      const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId, false);
+      if (deleteError) return response({ error: deleteError.message }, 400);
+      return response({ removed_user_id: userId });
     }
 
     if (action === 'set-role') {
@@ -90,7 +253,7 @@ Deno.serve(async (request) => {
       const role = typeof body?.role === 'string' ? body.role : '';
       if (!uuidPattern.test(userId)) return response({ error: 'Invalid user ID' }, 400);
       if (!roles.has(role)) return response({ error: 'Invalid role' }, 400);
-      if (userId === userData.user.id && role !== 'admin') {
+      if (userId === callerId && role !== 'admin') {
         return response({ error: 'You cannot remove your own administrator access' }, 400);
       }
 
@@ -98,9 +261,88 @@ Deno.serve(async (request) => {
         .from('profiles')
         .update({ role })
         .eq('id', userId)
-        .select('id,role')
+        .select('id,role,first_name,last_name,department,email,availability,is_active')
         .single();
       if (profileError) throw profileError;
+      return response({ profile });
+    }
+
+    if (action === 'update-profile') {
+      const userId = typeof body?.userId === 'string' ? body.userId : '';
+      if (!uuidPattern.test(userId)) return response({ error: 'Invalid user ID' }, 400);
+
+      const patch: Record<string, string> = {};
+      if (body?.first_name !== undefined) patch.first_name = cleanName(body.first_name);
+      if (body?.last_name !== undefined) patch.last_name = cleanName(body.last_name);
+      if (body?.department !== undefined) patch.department = cleanDepartment(body.department);
+      if (body?.availability !== undefined) {
+        const availability = typeof body.availability === 'string'
+          ? body.availability.trim().toLowerCase()
+          : '';
+        if (!availabilityValues.has(availability)) {
+          return response({ error: 'Availability must be free, busy, or away' }, 400);
+        }
+        patch.availability = availability;
+      }
+      if (Object.keys(patch).length === 0) {
+        return response({ error: 'No profile fields to update' }, 400);
+      }
+
+      const { data: profile, error: profileError } = await adminClient
+        .from('profiles')
+        .update(patch)
+        .eq('id', userId)
+        .select('id,role,first_name,last_name,department,email,availability,is_active')
+        .single();
+      if (profileError) throw profileError;
+      return response({ profile });
+    }
+
+    if (action === 'set-active') {
+      const userId = typeof body?.userId === 'string' ? body.userId : '';
+      const isActive = body?.is_active === true;
+      if (!uuidPattern.test(userId)) return response({ error: 'Invalid user ID' }, 400);
+      if (typeof body?.is_active !== 'boolean') {
+        return response({ error: 'is_active must be true or false' }, 400);
+      }
+      if (userId === callerId && !isActive) {
+        return response({ error: 'You cannot revoke your own access' }, 400);
+      }
+
+      if (isActive) {
+        const { error: unbanError } = await adminClient.auth.admin.updateUserById(userId, {
+          ban_duration: 'none',
+        });
+        if (unbanError) return response({ error: unbanError.message }, 400);
+
+        const { data: profile, error: profileError } = await adminClient
+          .from('profiles')
+          .update({ is_active: true })
+          .eq('id', userId)
+          .select('id,role,first_name,last_name,department,email,availability,is_active')
+          .single();
+        if (profileError) throw profileError;
+        return response({ profile });
+      }
+
+      const { data: profile, error: profileError } = await adminClient
+        .from('profiles')
+        .update({ is_active: false })
+        .eq('id', userId)
+        .select('id,role,first_name,last_name,department,email,availability,is_active')
+        .single();
+      if (profileError) throw profileError;
+
+      const { error: banError } = await adminClient.auth.admin.updateUserById(userId, {
+        ban_duration: '876000h',
+      });
+      if (banError) {
+        console.error('ban failed after revoke', banError.message);
+        return response({
+          error: 'Access was marked revoked but the login ban failed. Retry restore/revoke.',
+          profile,
+        }, 500);
+      }
       return response({ profile });
     }
 

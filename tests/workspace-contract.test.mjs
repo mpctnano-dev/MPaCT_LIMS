@@ -26,7 +26,16 @@ test('normalizes a valid workspace response', () => {
   const workspace = validateWorkspace(workspacePayload());
 
   assert.equal(workspace.contractVersion, 1);
-  assert.deepEqual(workspace.profile, { id: 'user-1', role: 'admin' });
+  assert.deepEqual(workspace.profile, {
+    id: 'user-1',
+    email: '',
+    role: 'admin',
+    firstName: '',
+    lastName: '',
+    department: '',
+    availability: 'free',
+    isActive: true,
+  });
   assert.deepEqual(workspace.capabilities, {
     inventoryWrite: true,
     fieldsManage: true,
@@ -35,6 +44,32 @@ test('normalizes a valid workspace response', () => {
   assert.equal(workspace.records.equipment.length, 1);
   assert.equal(workspace.records.accessory.length, 1);
   assert.equal(workspace.records.consumable.length, 1);
+});
+
+test('normalizes extended profile fields from the workspace payload', () => {
+  const workspace = validateWorkspace(workspacePayload({
+    profile: {
+      id: 'user-2',
+      email: 'lab@nau.edu',
+      role: 'editor',
+      first_name: 'Ada',
+      last_name: 'Lovelace',
+      department: 'MPaCT',
+      availability: 'busy',
+      is_active: true,
+    },
+  }));
+
+  assert.deepEqual(workspace.profile, {
+    id: 'user-2',
+    email: 'lab@nau.edu',
+    role: 'editor',
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    department: 'MPaCT',
+    availability: 'busy',
+    isActive: true,
+  });
 });
 
 test('rejects an unsupported contract version', () => {

@@ -11,6 +11,7 @@ const RECORD_ARRAY_KEYS = Object.freeze({
 });
 
 const INVENTORY_ROLES = new Set(['admin', 'editor', 'viewer']);
+const PROFILE_AVAILABILITY = new Set(['free', 'busy', 'away']);
 
 export function validateWorkspace(payload) {
   assertObject(payload, 'workspace');
@@ -40,12 +41,29 @@ export function validateWorkspace(payload) {
 
   return {
     contractVersion: payload.contract_version,
-    profile: { id: payload.profile.id, role: payload.profile.role },
+    profile: normalizeProfile(payload.profile),
     capabilities,
     fieldDefinitions: assertArray(payload.field_definitions, 'workspace field definitions'),
     records,
     staff: assertArray(payload.staff, 'workspace staff'),
     vendors: assertArray(payload.vendors, 'workspace vendors'),
+  };
+}
+
+function normalizeProfile(profile) {
+  const availability = typeof profile.availability === 'string'
+    ? profile.availability
+    : 'free';
+
+  return {
+    id: profile.id,
+    email: typeof profile.email === 'string' ? profile.email : '',
+    role: profile.role,
+    firstName: typeof profile.first_name === 'string' ? profile.first_name : '',
+    lastName: typeof profile.last_name === 'string' ? profile.last_name : '',
+    department: typeof profile.department === 'string' ? profile.department : '',
+    availability: PROFILE_AVAILABILITY.has(availability) ? availability : 'free',
+    isActive: profile.is_active !== false,
   };
 }
 
