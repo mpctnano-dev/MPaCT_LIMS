@@ -5,6 +5,18 @@ supabase/.branches/
 # Environment and secrets
 .env
 .env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+!.vscode/settings.recommended.json
+.idea/
+*.swp
 
 # Temporary files
 _doc_extract.txt
