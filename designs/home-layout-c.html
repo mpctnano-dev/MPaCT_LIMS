@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Prototype C — Category hubs · MPaCT LIMS</title>
+  <style>
+    :root {
+      --color-primary: #002454;
+      --color-accent: #FAC01A;
+      --color-brand-header: #003467;
+      --color-brand-header-text: #FFFFFF;
+      --color-secondary-blue: #0066B2;
+      --color-secondary-green: #007A33;
+      --color-secondary-rust: #CF4527;
+      --color-secondary-teal: #00ADB5;
+      --color-bg: #F3F5F7;
+      --color-surface: #E9EDF2;
+      --color-surface-raised: #FFFFFF;
+      --color-text: #16202E;
+      --color-text-muted: #5A6675;
+      --color-border: #D5DCE4;
+      --color-border-strong: #BAC4D0;
+      --color-link: #0066B2;
+      --font-sans: Univers, "Univers LT Std", "Helvetica Neue", Arial, Helvetica, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+      --shadow-sm: 0 1px 2px rgba(16, 32, 46, 0.06);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--color-bg);
+      color: var(--color-text);
+      line-height: 1.45;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--color-secondary-blue);
+      outline-offset: 2px;
+    }
+
+    .proto-banner {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      min-height: 34px;
+      padding: 8px 20px;
+      background: var(--color-primary);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-align: center;
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--color-accent);
+    }
+
+    .proto-banner span {
+      color: var(--color-accent);
+    }
+
+    .app-header {
+      position: sticky;
+      top: 34px;
+      z-index: 40;
+      display: flex;
+      min-height: 80px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px clamp(20px, 4vw, 64px);
+      border-bottom: 3px solid var(--color-accent);
+      background: var(--color-brand-header);
+      color: var(--color-brand-header-text);
+    }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 18px;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .brand-logo {
+      display: block;
+      width: clamp(180px, 18vw, 226px);
+      height: auto;
+    }
+
+    .brand-product {
+      padding: 4px 0 4px 18px;
+      border-left: 1px solid rgba(255, 255, 255, 0.45);
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .account-button {
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--color-accent);
+      border-radius: 50%;
+      background: var(--color-accent);
+      color: var(--color-primary);
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .workspace {
+      padding: 36px clamp(20px, 4vw, 64px) 72px;
+    }
+
+    .workspace-intro {
+      margin-bottom: 28px;
+      max-width: 42rem;
+    }
+
+    .workspace-kicker {
+      display: inline-block;
+      margin: 0 0 12px;
+      padding: 4px 10px;
+      background: var(--color-accent);
+      color: var(--color-primary);
+      font-size: 0.69rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .workspace-title {
+      margin: 0 0 10px;
+      font-size: clamp(1.75rem, 3.2vw, 2.45rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--color-primary);
+    }
+
+    .workspace-lede {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 0.95rem;
+      max-width: 36rem;
+    }
+
+    /* —— Hubs view —— */
+    .hubs-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .hub {
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+      padding: 22px 22px 18px;
+      background: var(--color-surface-raised);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hub-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .hub-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--color-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .hub-count {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--color-text-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .hub-signals {
+      list-style: none;
+      margin: 0;
+      padding: 14px 0 18px;
+      flex: 1;
+    }
+
+    .hub-signals li {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px 14px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--color-border);
+      font-size: 0.84rem;
+    }
+
+    .hub-signals li:last-child {
+      border-bottom: none;
+    }
+
+    .signal-main {
+      min-width: 0;
+    }
+
+    .signal-label {
+      display: block;
+      color: var(--color-text);
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .signal-detail {
+      display: block;
+      margin-top: 2px;
+      color: var(--color-text-muted);
+      font-size: 0.78rem;
+    }
+
+    .signal-meta {
+      color: var(--color-text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      white-space: nowrap;
+      align-self: start;
+      padding-top: 2px;
+    }
+
+    .signal-meta[data-tone="attention"] {
+      color: var(--color-secondary-rust);
+    }
+
+    .signal-meta[data-tone="ok"] {
+      color: var(--color-secondary-green);
+    }
+
+    .signal-meta[data-tone="info"] {
+      color: var(--color-secondary-teal);
+    }
+
+    .hub-footer {
+      margin-top: auto;
+      padding-top: 4px;
+    }
+
+    .browse-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--color-link);
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .browse-link:hover {
+      color: var(--color-primary);
+    }
+
+    .browse-link::after {
+      content: "→";
+      text-decoration: none;
+    }
+
+    /* —— Browse view —— */
+    .browse-view[hidden],
+    .hubs-view[hidden] {
+      display: none !important;
+    }
+
+    .browse-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px 20px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .back-hubs {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-raised);
+      color: var(--color-text);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .back-hubs:hover {
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+
+    .browse-heading {
+      flex: 1;
+      min-width: 10rem;
+    }
+
+    .browse-heading h2 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--color-primary);
+    }
+
+    .browse-heading p {
+      margin: 2px 0 0;
+      color: var(--color-text-muted);
+      font-size: 0.8rem;
+    }
+
+    .browse-search {
+      position: relative;
+      min-width: min(100%, 260px);
+    }
+
+    .browse-search input {
+      width: 100%;
+      min-height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-raised);
+      color: var(--color-text);
+      font: inherit;
+      font-size: 0.88rem;
+    }
+
+    .browse-search input::placeholder {
+      color: var(--color-text-muted);
+    }
+
+    .browse-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .browse-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+      gap: 12px 20px;
+      align-items: baseline;
+      padding: 14px 16px;
+      background: var(--color-surface-raised);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+    }
+
+    .browse-row-name {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .browse-row-sub {
+      margin: 3px 0 0;
+      color: var(--color-text-muted);
+      font-size: 0.78rem;
+    }
+
+    .browse-row-meta {
+      color: var(--color-text-muted);
+      font-size: 0.8rem;
+    }
+
+    .browse-row-status {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--color-text-muted);
+      white-space: nowrap;
+    }
+
+    .browse-empty {
+      margin: 32px 0;
+      color: var(--color-text-muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    @media (max-width: 960px) {
+      .hubs-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .browse-row {
+        grid-template-columns: 1fr auto;
+      }
+
+      .browse-row-meta {
+        grid-column: 1;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app-header {
+        top: 32px;
+        min-height: 64px;
+      }
+
+      .brand-product {
+        display: none;
+      }
+
+      .browse-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .browse-search {
+        min-width: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="proto-banner"></div>
+
+  <header class="app-header">
+    <a class="brand-lockup" href="#" aria-label="NAU MPaCT Lab Inventory">
+      <img
+        class="brand-logo"
+        src="../assets/brand/nau-horizontal-wordmark.png"
+        alt="Northern Arizona University"
+        width="226"
+        height="48"
+      />
+      <span class="brand-product">MPaCT Lab Inventory</span>
+    </a>
+    <div class="header-actions">
+      <button type="button" class="account-button" aria-label="Account">JP</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="workspace-intro">
+      <p class="workspace-kicker">MPaCT laboratory operations</p>
+      <h1 class="workspace-title">MPaCT inventory</h1>
+      <p class="workspace-lede">Enter by category. Quiet signals surface what needs attention; browse when you need the full list.</p>
+    </div>
+
+    <section class="hubs-view" id="hubs-view" aria-label="Category hubs">
+      <div class="hubs-grid" id="hubs-grid"></div>
+    </section>
+
+    <section class="browse-view" id="browse-view" hidden aria-label="Category browse">
+      <div class="browse-toolbar">
+        <button type="button" class="back-hubs" id="back-hubs">← Category hubs</button>
+        <div class="browse-heading">
+          <h2 id="browse-title">Equipment</h2>
+          <p id="browse-subtitle">Showing all records</p>
+        </div>
+        <div class="browse-search">
+          <label class="visually-hidden" for="browse-query" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Search</label>
+          <input type="search" id="browse-query" placeholder="Search this category…" autocomplete="off" />
+        </div>
+      </div>
+      <ul class="browse-list" id="browse-list"></ul>
+      <p class="browse-empty" id="browse-empty" hidden>No records match this search.</p>
+    </section>
+  </main>
+
+  <script>
+    const CATEGORIES = {
+      equipment: {
+        label: "Equipment",
+        signals: [
+          { label: "XRD", detail: "Out of service — awaiting service call", meta: "attention", metaText: "out of svc" },
+          { label: "LPKF ProtoLaser R4", detail: "Recently updated location → Lab 212", meta: "info", metaText: "2d ago" },
+          { label: "TEM — JEM-F200", detail: "Ordered / in procurement", meta: "info", metaText: "ordered" },
+          { label: "Spin coater", detail: "Calibration due next week", meta: "attention", metaText: "cal due" },
+        ],
+        items: [
+          { name: "XRD", sub: "Rigaku SmartLab · Asset 158441", meta: "Building 36 / Lab 210", status: "Out of service" },
+          { name: "LPKF ProtoLaser R4", sub: "LPKF · Asset 158414", meta: "Building 36 / Lab 212", status: "Operational" },
+          { name: "TEM — Transmission Electron Microscope", sub: "JEOL JEM-F200", meta: "Procurement", status: "Ordered" },
+          { name: "Spin coater", sub: "Laurell WS-650", meta: "Building 36 / Lab 208", status: "Operational" },
+          { name: "Mask aligner", sub: "SÜSS MicroTec MA6", meta: "Building 36 / Cleanroom", status: "Stored" },
+          { name: "AFM", sub: "Bruker Dimension Icon", meta: "Building 36 / Lab 145", status: "Operational" },
+          { name: "Tube furnace", sub: "Thermo Lindberg Blue M", meta: "Building 36 / Lab 208", status: "Operational" },
+          { name: "Glovebox", sub: "MBraun Labmaster", meta: "Building 36 / Lab 214", status: "Operational" },
+        ],
+      },
+      accessories: {
+        label: "Accessories",
+        signals: [
+          { label: "TEM — Backscattered detector", detail: "Unordered — linked to TEM procurement", meta: "info", metaText: "unordered" },
+          { label: "Disc grippers", detail: "Recently checked in from loan", meta: "ok", metaText: "1d ago" },
+          { label: "Sample holders (set of 4)", detail: "One unit missing from kit", meta: "attention", metaText: "incomplete" },
+          { label: "TEM — Electron biprism", detail: "Unordered — linked to TEM procurement", meta: "info", metaText: "unordered" },
+        ],
+        items: [
+          { name: "TEM Accessory — Backscattered Detector", sub: "JEOL", meta: "Linked to TEM", status: "Unordered" },
+          { name: "TEM Accessory — Electron Biprism", sub: "JEOL", meta: "Linked to TEM", status: "Unordered" },
+          { name: "Disc Grippers", sub: "Model 1669 · Asset 158295", meta: "Lab 145 drawer B", status: "Available" },
+          { name: "Sample holders (set of 4)", sub: "Generic · Kit A", meta: "Lab 210 cabinet", status: "Incomplete" },
+          { name: "Vacuum chuck adapter", sub: "Laurell compatible", meta: "Lab 208", status: "Available" },
+          { name: "AFM cantilever kit", sub: "Bruker", meta: "Lab 145", status: "Available" },
+        ],
+      },
+      consumables: {
+        label: "Consumables",
+        signals: [
+          { label: "AFM Probes", detail: "Low stock — 2 on hand (min 5)", meta: "attention", metaText: "low stock" },
+          { label: "99% Isopropyl", detail: "1 bottle remaining in Cabinet A", meta: "attention", metaText: "low stock" },
+          { label: "Photoresist AZ 1512", detail: "Recently received — lot #44821", meta: "ok", metaText: "3d ago" },
+          { label: "Copper etchant", detail: "In use — Lab 212 wet bench", meta: "info", metaText: "in use" },
+          { label: "Nitrile gloves (M)", detail: "Restocked yesterday", meta: "ok", metaText: "1d ago" },
+        ],
+        items: [
+          { name: "AFM Probes", sub: "AFM Probes · qty 2", meta: "Room 145", status: "Low stock" },
+          { name: "99% Isopropyl", sub: "Solvent · qty 1", meta: "Cabinet A", status: "Low stock" },
+          { name: "Photoresist AZ 1512", sub: "Photoresist · qty 3", meta: "Chem fridge", status: "Available" },
+          { name: "Copper etchant", sub: "Etchant · qty 2", meta: "Lab 212 wet bench", status: "In use" },
+          { name: "Nitrile gloves (M)", sub: "PPE · qty 8 boxes", meta: "Supply closet", status: "Available" },
+          { name: "Acetone ACS", sub: "Solvent · qty 4", meta: "Cabinet A", status: "Available" },
+          { name: "Silicon wafers 4\"", sub: "Substrate · qty 25", meta: "Lab 208 desiccator", status: "Available" },
+          { name: "Developer AZ 300 MIF", sub: "Developer · qty 2", meta: "Chem fridge", status: "Available" },
+        ],
+      },
+    };
+
+    const hubsView = document.getElementById("hubs-view");
+    const browseView = document.getElementById("browse-view");
+    const hubsGrid = document.getElementById("hubs-grid");
+    const browseList = document.getElementById("browse-list");
+    const browseEmpty = document.getElementById("browse-empty");
+    const browseTitle = document.getElementById("browse-title");
+    const browseSubtitle = document.getElementById("browse-subtitle");
+    const browseQuery = document.getElementById("browse-query");
+    const backHubs = document.getElementById("back-hubs");
+
+    let activeCategory = null;
+
+    function renderHubs() {
+      hubsGrid.innerHTML = Object.entries(CATEGORIES)
+        .map(([key, cat]) => {
+          const signals = cat.signals
+            .map(
+              (s) => `
+            <li>
+              <div class="signal-main">
+                <span class="signal-label">${escapeHtml(s.label)}</span>
+                <span class="signal-detail">${escapeHtml(s.detail)}</span>
+              </div>
+              <span class="signal-meta" data-tone="${escapeHtml(s.meta)}">${escapeHtml(s.metaText)}</span>
+            </li>`
+            )
+            .join("");
+
+          return `
+          <article class="hub" data-category="${key}">
+            <header class="hub-header">
+              <h2 class="hub-title">${escapeHtml(cat.label)}</h2>
+              <span class="hub-count">${String(cat.items.length).padStart(2, "0")}</span>
+            </header>
+            <ul class="hub-signals">${signals}</ul>
+            <footer class="hub-footer">
+              <button type="button" class="browse-link" data-browse="${key}">Browse all</button>
+            </footer>
+          </article>`;
+        })
+        .join("");
+    }
+
+    function showBrowse(categoryKey) {
+      activeCategory = categoryKey;
+      const cat = CATEGORIES[categoryKey];
+      browseTitle.textContent = cat.label;
+      browseQuery.value = "";
+      hubsView.hidden = true;
+      browseView.hidden = false;
+      renderBrowseList();
+      browseQuery.focus();
+    }
+
+    function showHubs() {
+      activeCategory = null;
+      browseView.hidden = true;
+      hubsView.hidden = false;
+    }
+
+    function renderBrowseList() {
+      const cat = CATEGORIES[activeCategory];
+      const q = browseQuery.value.trim().toLowerCase();
+      const filtered = cat.items.filter((item) => {
+        if (!q) return true;
+        const hay = `${item.name} ${item.sub} ${item.meta} ${item.status}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      browseSubtitle.textContent = q
+        ? `${filtered.length} of ${cat.items.length} matching “${browseQuery.value.trim()}”`
+        : `${cat.items.length} records`;
+
+      if (!filtered.length) {
+        browseList.innerHTML = "";
+        browseEmpty.hidden = false;
+        return;
+      }
+
+      browseEmpty.hidden = true;
+      browseList.innerHTML = filtered
+        .map(
+          (item) => `
+        <li class="browse-row">
+          <div>
+            <p class="browse-row-name">${escapeHtml(item.name)}</p>
+            <p class="browse-row-sub">${escapeHtml(item.sub)}</p>
+          </div>
+          <div class="browse-row-meta">${escapeHtml(item.meta)}</div>
+          <div class="browse-row-status">${escapeHtml(item.status)}</div>
+        </li>`
+        )
+        .join("");
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    hubsGrid.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-browse]");
+      if (!btn) return;
+      showBrowse(btn.getAttribute("data-browse"));
+    });
+
+    backHubs.addEventListener("click", showHubs);
+    browseQuery.addEventListener("input", renderBrowseList);
+
+    renderHubs();
+  </script>
+</body>
+</html>

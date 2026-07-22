@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>Prototype E — Master–detail + section rail | MPaCT LIMS</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="../assets/brand/nau-nano-favicon.png">
+  <style>
+    :root {
+      --color-primary: #002454;
+      --color-accent: #FAC01A;
+      --color-brand-header: #003467;
+      --color-brand-header-text: #FFFFFF;
+      --color-secondary-blue: #0066B2;
+      --color-secondary-green: #007A33;
+      --color-secondary-teal: #00ADB5;
+      --color-secondary-rust: #CF4527;
+      --color-bg: #F3F5F7;
+      --color-surface: #E9EDF2;
+      --color-surface-raised: #FFFFFF;
+      --color-text: #16202E;
+      --color-text-muted: #5A6675;
+      --color-border: #D5DCE4;
+      --color-border-strong: #BAC4D0;
+      --color-link: #0066B2;
+      --font-sans: Univers, "Univers LT Std", "Helvetica Neue", Arial, Helvetica, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+      --shadow-sm: 0 1px 2px rgba(16, 32, 46, 0.06);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --status-operational: var(--color-secondary-green);
+      --status-stored: var(--color-secondary-rust);
+      --status-ordered: var(--color-secondary-teal);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { scroll-behavior: auto !important; }
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      background: var(--color-bg);
+      color: var(--color-text);
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    a { color: var(--color-link); }
+
+    /* —— Prototype banner —— */
+    .proto-banner {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 16px;
+      min-height: 34px;
+      padding: 8px 16px;
+      background: var(--color-accent);
+      color: var(--color-primary);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .proto-banner span {
+      opacity: 0.75;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .proto-siblings {
+      display: inline-flex;
+      gap: 8px;
+      letter-spacing: 0.04em;
+    }
+
+    .proto-siblings a {
+      color: var(--color-primary);
+      text-decoration: none;
+      border-bottom: 1px solid transparent;
+      opacity: 0.7;
+    }
+
+    .proto-siblings a:hover { opacity: 1; border-bottom-color: currentColor; }
+    .proto-siblings a[aria-current="page"] {
+      opacity: 1;
+      border-bottom-color: var(--color-primary);
+      pointer-events: none;
+    }
+
+    /* —— App header —— */
+    .app-header {
+      position: sticky;
+      top: 34px;
+      z-index: 40;
+      display: flex;
+      min-height: 72px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px clamp(20px, 4vw, 48px);
+      border-bottom: 3px solid var(--color-accent);
+      background: var(--color-brand-header);
+      color: var(--color-brand-header-text);
+    }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 18px;
+      color: var(--color-brand-header-text);
+      text-decoration: none;
+    }
+
+    .brand-logo {
+      display: block;
+      width: clamp(160px, 16vw, 210px);
+      height: auto;
+    }
+
+    .brand-product {
+      padding: 4px 0 4px 18px;
+      border-left: 1px solid rgba(255, 255, 255, 0.45);
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-button {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--color-brand-header-text);
+    }
+
+    .account-avatar {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--color-brand-header-text);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    /* —— Workspace —— */
+    .workspace {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px clamp(16px, 3vw, 40px) 48px;
+    }
+
+    .workspace-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px 24px;
+      margin-bottom: 22px;
+    }
+
+    .workspace-kicker {
+      display: inline-block;
+      margin: 0 0 8px;
+      padding: 4px 10px;
+      background: var(--color-accent);
+      color: var(--color-primary);
+      font-size: 0.69rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .workspace-heading h1 {
+      margin: 0;
+      font-size: clamp(1.55rem, 2.6vw, 2.05rem);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.15;
+    }
+
+    .workspace-summary {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 0.88rem;
+    }
+
+    /* —— Controls —— */
+    .controls {
+      display: grid;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .category-tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .category-tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 14px;
+      border: 0;
+      background: transparent;
+      color: var(--color-text-muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .category-tab::after {
+      position: absolute;
+      right: 10px;
+      bottom: 0;
+      left: 10px;
+      height: 3px;
+      background: transparent;
+      content: '';
+    }
+
+    .category-tab.active {
+      color: var(--color-primary);
+    }
+
+    .category-tab.active::after {
+      background: var(--color-accent);
+    }
+
+    .tab-count {
+      display: inline-grid;
+      min-width: 1.5rem;
+      place-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--color-surface);
+      color: var(--color-text-muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .category-tab.active .tab-count {
+      background: rgba(0, 36, 84, 0.08);
+      color: var(--color-primary);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 10px;
+    }
+
+    .search-control {
+      flex: 1 1 220px;
+      min-width: 0;
+    }
+
+    .search-control label {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--color-text-muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .search-control input {
+      width: 100%;
+      min-height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-raised);
+      color: var(--color-text);
+    }
+
+    .search-control input:focus {
+      outline: 2px solid rgba(0, 36, 84, 0.28);
+      outline-offset: 1px;
+      border-color: var(--color-primary);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .btn-secondary {
+      border: 1px solid var(--color-border-strong);
+      background: var(--color-surface-raised);
+      color: var(--color-text);
+    }
+
+    .btn-primary {
+      border: 1px solid var(--color-primary);
+      background: var(--color-primary);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover { background: #001a3d; }
+    .btn-secondary:hover { background: var(--color-surface); }
+
+    .icon-action {
+      width: 40px;
+      min-width: 40px;
+      padding: 0;
+    }
+
+    .icon-action svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+    }
+
+    /* —— Split browse —— */
+    .split-browse {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      gap: 0;
+      min-height: min(620px, calc(100vh - 280px));
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-surface-raised);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .list-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      border-right: 1px solid var(--color-border);
+      background: var(--color-surface-raised);
+    }
+
+    .list-pane-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-surface);
+    }
+
+    .list-pane-header h2 {
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .result-count {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .item-list {
+      flex: 1;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      overflow-y: auto;
+    }
+
+    .item-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 12px;
+      width: 100%;
+      padding: 12px 14px 12px 12px;
+      border: 0;
+      border-bottom: 1px solid var(--color-border);
+      border-left: 3px solid transparent;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .item-row:hover {
+      background: rgba(0, 36, 84, 0.03);
+    }
+
+    .item-row[aria-selected="true"] {
+      border-left-color: var(--color-primary);
+      background: rgba(0, 36, 84, 0.06);
+    }
+
+    .item-row:focus-visible {
+      outline: 2px solid rgba(0, 36, 84, 0.35);
+      outline-offset: -2px;
+    }
+
+    .item-name {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .item-meta {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 0.76rem;
+    }
+
+    .item-category {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--color-text-muted);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--color-text);
+      white-space: nowrap;
+    }
+
+    .status-badge::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--color-text-muted);
+      content: '';
+    }
+
+    .status-badge[data-tone="positive"]::before { background: var(--status-operational); }
+    .status-badge[data-tone="attention"]::before { background: var(--status-stored); }
+    .status-badge[data-tone="pending"]::before { background: var(--status-ordered); }
+    .status-badge[data-tone="active"]::before { background: var(--color-secondary-blue); }
+
+    .list-empty {
+      padding: 28px 16px;
+      color: var(--color-text-muted);
+      font-size: 0.88rem;
+      text-align: center;
+    }
+
+    /* —— Preview pane (compact record sheet) —— */
+    .preview-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--color-bg);
+    }
+
+    .preview-empty {
+      display: grid;
+      flex: 1;
+      place-items: center;
+      padding: 32px;
+      color: var(--color-text-muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    .preview-body {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .sheet-header {
+      flex: 0 0 auto;
+      padding: 16px clamp(14px, 2.5vw, 22px) 14px;
+      border-bottom: 1px solid var(--color-border);
+      background: var(--color-surface-raised);
+    }
+
+    .sheet-header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: start;
+      justify-content: space-between;
+      gap: 10px 16px;
+      margin-bottom: 10px;
+    }
+
+    .sheet-category {
+      margin: 0 0 4px;
+      color: var(--color-text-muted);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: clamp(1.1rem, 1.8vw, 1.35rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .sheet-asset {
+      margin: 8px 0 0;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--color-text-muted);
+    }
+
+    .sheet-key-fields {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px 14px;
+      margin: 0;
+      padding-top: 12px;
+      border-top: 1px solid var(--color-border);
+    }
+
+    .sheet-field dt {
+      margin: 0 0 2px;
+      color: var(--color-text-muted);
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .sheet-field dd {
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    /* Sheet body: mini rail + scrollable sections */
+    .sheet-body {
+      display: grid;
+      flex: 1;
+      min-height: 0;
+      grid-template-columns: 118px minmax(0, 1fr);
+      gap: 0;
+    }
+
+    .section-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 12px 0 12px 10px;
+      border-right: 1px solid var(--color-border);
+      background: var(--color-surface);
+      overflow-y: auto;
+    }
+
+    .section-rail-label {
+      margin: 0 0 8px;
+      padding-left: 10px;
+      color: var(--color-text-muted);
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .section-rail a {
+      display: block;
+      padding: 6px 8px 6px 10px;
+      border-left: 3px solid transparent;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      color: var(--color-text-muted);
+      font-size: 0.74rem;
+      line-height: 1.25;
+      text-decoration: none;
+    }
+
+    .section-rail a:hover {
+      color: var(--color-text);
+      background: rgba(0, 36, 84, 0.04);
+    }
+
+    .section-rail a.active {
+      border-left-color: var(--color-accent);
+      color: var(--color-text);
+      font-weight: 700;
+      background: rgba(250, 192, 26, 0.14);
+    }
+
+    .section-rail a:focus-visible {
+      outline: 2px solid rgba(0, 36, 84, 0.35);
+      outline-offset: 1px;
+    }
+
+    .sheet-scroll {
+      min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      padding: 12px 16px 20px;
+    }
+
+    .preview-section {
+      padding: 14px 0 16px;
+      border-bottom: 1px solid var(--color-border);
+      scroll-margin-top: 8px;
+      transition: background 0.35s ease;
+    }
+
+    .preview-section:last-of-type {
+      border-bottom: 0;
+    }
+
+    .preview-section.is-flash {
+      background: rgba(250, 192, 26, 0.12);
+      border-radius: var(--radius-sm);
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+
+    .preview-section-title {
+      margin: 0 0 10px;
+      padding-left: 8px;
+      border-left: 3px solid var(--color-accent);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .section-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 14px;
+      margin: 0;
+    }
+
+    .section-fields .sheet-field.span-full {
+      grid-column: 1 / -1;
+    }
+
+    .notes-text {
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    .sheet-footer {
+      flex: 0 0 auto;
+      padding: 12px clamp(14px, 2.5vw, 22px);
+      border-top: 1px solid var(--color-border);
+      background: var(--color-surface-raised);
+    }
+
+    .sheet-footer .btn {
+      width: 100%;
+      max-width: 260px;
+    }
+
+    @media (max-width: 860px) {
+      .app-header { top: 0; }
+      .proto-banner { position: relative; }
+
+      .split-browse {
+        grid-template-columns: 1fr;
+        min-height: 0;
+      }
+
+      .list-pane {
+        border-right: 0;
+        border-bottom: 1px solid var(--color-border);
+        max-height: 38vh;
+      }
+
+      .preview-pane {
+        min-height: 420px;
+      }
+
+      .sheet-body {
+        grid-template-columns: 1fr;
+      }
+
+      .section-rail {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 2px;
+        padding: 10px 12px;
+        border-right: 0;
+        border-bottom: 1px solid var(--color-border);
+        overflow-x: auto;
+      }
+
+      .section-rail-label {
+        width: 100%;
+        margin-bottom: 4px;
+        padding-left: 0;
+      }
+
+      .section-rail a {
+        border-left: 0;
+        border-bottom: 3px solid transparent;
+        border-radius: var(--radius-sm);
+        padding: 6px 10px;
+        white-space: nowrap;
+      }
+
+      .section-rail a.active {
+        border-left-color: transparent;
+        border-bottom-color: var(--color-accent);
+      }
+
+      .sheet-scroll {
+        max-height: 320px;
+      }
+
+      .brand-product { display: none; }
+    }
+
+    @media (max-width: 520px) {
+      .sheet-key-fields { grid-template-columns: 1fr 1fr; }
+      .section-fields { grid-template-columns: 1fr; }
+      .sheet-footer .btn { max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="proto-banner" role="status"></div>
+
+  <header class="app-header">
+    <a class="brand-lockup" href="../index.html" aria-label="NAU MPaCT lab inventory home">
+      <img class="brand-logo" src="../assets/brand/nau-horizontal-wordmark.png" alt="Northern Arizona University" width="678" height="120">
+      <span class="brand-product">MPaCT Lab Inventory</span>
+    </a>
+    <div class="header-actions">
+      <button class="icon-button" type="button" aria-label="Theme toggle (placeholder)" tabindex="-1">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 8.5 8.5 0 1 0 20.4 15.2Z"></path>
+        </svg>
+      </button>
+      <span class="account-avatar" aria-hidden="true">JP</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="workspace-heading" aria-labelledby="workspace-title">
+      <div>
+        <p class="workspace-kicker">MPaCT laboratory operations</p>
+        <h1 id="workspace-title">MPaCT inventory</h1>
+      </div>
+      <p class="workspace-summary" id="workspace-summary">Browse items; preview a compact record sheet with section jump links.</p>
+    </section>
+
+    <section class="controls" aria-label="Inventory controls">
+      <nav class="category-tabs" role="tablist" aria-label="Inventory category">
+        <button type="button" class="category-tab active" role="tab" id="tab-equipment" aria-selected="true" data-category="equipment">
+          <span>Equipment</span><span class="tab-count" data-count="equipment">0</span>
+        </button>
+        <button type="button" class="category-tab" role="tab" id="tab-accessory" aria-selected="false" data-category="accessory">
+          <span>Accessories</span><span class="tab-count" data-count="accessory">0</span>
+        </button>
+        <button type="button" class="category-tab" role="tab" id="tab-consumable" aria-selected="false" data-category="consumable">
+          <span>Consumables</span><span class="tab-count" data-count="consumable">0</span>
+        </button>
+      </nav>
+
+      <div class="toolbar">
+        <div class="search-control">
+          <label for="inventory-search">Search inventory</label>
+          <input id="inventory-search" type="search" autocomplete="off" placeholder="Name, status, location, ID">
+        </div>
+        <button class="btn btn-secondary" type="button" tabindex="-1">Filters</button>
+        <button class="btn btn-secondary icon-action" type="button" aria-label="Refresh inventory" title="Refresh" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"></path></svg>
+        </button>
+        <button class="btn btn-primary icon-action" type="button" aria-label="Add record" title="Add" tabindex="-1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        </button>
+      </div>
+    </section>
+
+    <section class="split-browse" aria-label="Master–detail browse">
+      <div class="list-pane">
+        <div class="list-pane-header">
+          <h2 id="category-heading">Equipment</h2>
+          <p class="result-count" id="result-count" role="status"></p>
+        </div>
+        <ul class="item-list" id="item-list" role="listbox" aria-label="Inventory items" aria-activedescendant=""></ul>
+      </div>
+
+      <aside class="preview-pane" aria-label="Item preview sheet" aria-live="polite">
+        <div class="preview-empty" id="preview-empty">Select an item to preview.</div>
+        <div class="preview-body" id="preview-body" hidden>
+          <div class="sheet-header">
+            <div class="sheet-header-top">
+              <div>
+                <p class="sheet-category" id="preview-category">Equipment</p>
+                <h2 class="sheet-title" id="preview-title"></h2>
+                <p class="sheet-asset" id="preview-asset"></p>
+              </div>
+              <span class="status-badge" id="preview-status"></span>
+            </div>
+            <dl class="sheet-key-fields" id="preview-key-fields"></dl>
+          </div>
+
+          <div class="sheet-body">
+            <nav class="section-rail" id="section-rail" aria-label="On this item">
+              <p class="section-rail-label">On this item</p>
+              <a href="#sec-identity" data-section="identity" class="active">Identity</a>
+              <a href="#sec-location" data-section="location">Location</a>
+              <a href="#sec-status" data-section="status">Status</a>
+              <a href="#sec-notes" data-section="notes">Notes</a>
+            </nav>
+
+            <div class="sheet-scroll" id="sheet-scroll">
+              <section class="preview-section" id="sec-identity" data-section="identity">
+                <h3 class="preview-section-title">Identity</h3>
+                <dl class="section-fields" id="sec-identity-fields"></dl>
+              </section>
+              <section class="preview-section" id="sec-location" data-section="location">
+                <h3 class="preview-section-title">Location</h3>
+                <dl class="section-fields" id="sec-location-fields"></dl>
+              </section>
+              <section class="preview-section" id="sec-status" data-section="status">
+                <h3 class="preview-section-title">Status</h3>
+                <dl class="section-fields" id="sec-status-fields"></dl>
+              </section>
+              <section class="preview-section" id="sec-notes" data-section="notes">
+                <h3 class="preview-section-title">Notes</h3>
+                <p class="notes-text" id="sec-notes-text"></p>
+              </section>
+            </div>
+          </div>
+
+          <div class="sheet-footer">
+            <button class="btn btn-primary" type="button" id="open-record" tabindex="-1">Open full record</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const ITEMS = [
+      {
+        id: 'eq-1',
+        category: 'equipment',
+        name: 'Vector Network Analyzer',
+        status: 'Operational',
+        tone: 'positive',
+        location: 'Building 90 · Lab 214',
+        building: 'Building 90',
+        room: 'Lab 214',
+        rack: 'Bench 3',
+        assetTag: 'MPCT-EQ-0142',
+        type: 'RF / microwave',
+        manufacturer: 'Keysight',
+        model: 'N5247B',
+        serial: 'MY53421876',
+        custodian: 'J. Palem',
+        lastCheck: '2026-06-12',
+        notes: 'Calibrated Q2. Prefer 2.4 mm interconnect kit from Cabinet R2.',
+      },
+      {
+        id: 'eq-2',
+        category: 'equipment',
+        name: 'Spin Coater',
+        status: 'Operational',
+        tone: 'positive',
+        location: 'Cleanroom bay B',
+        building: 'Cleanroom',
+        room: 'Bay B',
+        rack: 'Station 2',
+        assetTag: 'MPCT-EQ-0088',
+        type: 'Sample prep',
+        manufacturer: 'Laurell',
+        model: 'WS-650Mz-23NPPB',
+        serial: 'L-650-4491',
+        custodian: 'Cleanroom staff',
+        lastCheck: '2026-05-28',
+        notes: 'Vacuum chuck cleaned weekly. Use only approved photoresists.',
+      },
+      {
+        id: 'eq-3',
+        category: 'equipment',
+        name: 'Plasma Asher',
+        status: 'Stored in crate',
+        tone: 'attention',
+        location: 'Receiving · Cage 3',
+        building: 'Receiving',
+        room: 'Cage 3',
+        rack: 'Crate PT-A',
+        assetTag: 'MPCT-EQ-0211',
+        type: 'Surface treatment',
+        manufacturer: 'Plasma-Therm',
+        model: 'Vision 320 RIE',
+        serial: 'PT-320-1184',
+        custodian: 'Facilities',
+        lastCheck: '2026-03-02',
+        notes: 'Awaiting install slot. Do not uncrate without PI approval.',
+      },
+      {
+        id: 'eq-4',
+        category: 'equipment',
+        name: 'Optical Microscope',
+        status: 'In use',
+        tone: 'active',
+        location: 'Building 90 · Lab 208',
+        building: 'Building 90',
+        room: 'Lab 208',
+        rack: 'Imaging desk',
+        assetTag: 'MPCT-EQ-0054',
+        type: 'Imaging',
+        manufacturer: 'Olympus',
+        model: 'BX53M',
+        serial: 'OLY-BX53-9021',
+        custodian: 'A. Ruiz',
+        lastCheck: '2026-07-01',
+        notes: 'Reserved for metrology training Tue/Thu mornings.',
+      },
+      {
+        id: 'eq-5',
+        category: 'equipment',
+        name: 'Glovebox Workstation',
+        status: 'Ordered',
+        tone: 'pending',
+        location: 'Pending delivery',
+        building: '—',
+        room: '—',
+        rack: '—',
+        assetTag: 'MPCT-EQ-0302',
+        type: 'Atmosphere control',
+        manufacturer: 'MBraun',
+        model: 'Labmaster Pro',
+        serial: '—',
+        custodian: 'Lab manager',
+        lastCheck: '—',
+        notes: 'PO #88421. Expected dock date mid-August.',
+      },
+      {
+        id: 'ac-1',
+        category: 'accessory',
+        name: 'RF Cable Kit (2.4 mm)',
+        status: 'Available',
+        tone: 'positive',
+        location: 'Building 90 · Cabinet R2',
+        building: 'Building 90',
+        room: 'Metrology',
+        rack: 'Cabinet R2',
+        assetTag: 'MPCT-AC-0117',
+        type: 'RF interconnect',
+        manufacturer: 'Gore',
+        model: 'PHASEFLEX 2.4',
+        serial: 'KIT-117',
+        custodian: 'Shared',
+        lastCheck: '2026-04-18',
+        notes: 'Six phase-stable cables. Sign out on clipboard.',
+      },
+      {
+        id: 'ac-2',
+        category: 'accessory',
+        name: 'Wafer Cassette Carrier',
+        status: 'In use',
+        tone: 'active',
+        location: 'Cleanroom bay A',
+        building: 'Cleanroom',
+        room: 'Bay A',
+        rack: 'Pass-through',
+        assetTag: 'MPCT-AC-0043',
+        type: 'Handling',
+        manufacturer: 'Entegris',
+        model: 'FOSB 150 mm',
+        serial: 'ENT-043',
+        custodian: 'Process team',
+        lastCheck: '2026-06-20',
+        notes: 'Currently with lot L-220. Return to pass-through when clear.',
+      },
+      {
+        id: 'ac-3',
+        category: 'accessory',
+        name: 'Calibration Kit, 3.5 mm',
+        status: 'Stored',
+        tone: 'attention',
+        location: 'Metrology closet',
+        building: 'Building 90',
+        room: 'Metrology closet',
+        rack: 'Shelf 1',
+        assetTag: 'MPCT-AC-0089',
+        type: 'Calibration',
+        manufacturer: 'Keysight',
+        model: '85052D',
+        serial: 'MY51220901',
+        custodian: 'Metrology',
+        lastCheck: '2025-11-09',
+        notes: 'Due for recertification before next VNA campaign.',
+      },
+      {
+        id: 'cn-1',
+        category: 'consumable',
+        name: 'Photoresist AZ 1512',
+        status: 'In stock',
+        tone: 'positive',
+        location: 'Chem fridge · Shelf C',
+        building: 'Cleanroom',
+        room: 'Chem fridge',
+        rack: 'Shelf C',
+        assetTag: 'MPCT-CN-0220',
+        type: 'Photoresist',
+        quantity: '4 bottles',
+        unitSize: '500 mL',
+        reorderAt: '2 bottles',
+        manufacturer: 'Merck',
+        model: 'AZ 1512',
+        serial: 'Lot 25-081',
+        custodian: 'Chem store',
+        lastCheck: '2026-07-08',
+        notes: 'FIFO. Open bottles expire 90 days after first use.',
+      },
+      {
+        id: 'cn-2',
+        category: 'consumable',
+        name: 'IPA, Semiconductor Grade',
+        status: 'Low stock',
+        tone: 'attention',
+        location: 'Solvent cabinet · Bay 1',
+        building: 'Building 90',
+        room: 'Solvent cabinet',
+        rack: 'Bay 1',
+        assetTag: 'MPCT-CN-0061',
+        type: 'Solvent',
+        quantity: '1 case',
+        unitSize: '4 L × 4',
+        reorderAt: '2 cases',
+        manufacturer: 'JT Baker',
+        model: 'Semigrade IPA',
+        serial: 'Lot 26-014',
+        custodian: 'Safety officer',
+        lastCheck: '2026-07-15',
+        notes: 'Reorder submitted. Keep secondary containment under bottles.',
+      },
+      {
+        id: 'cn-3',
+        category: 'consumable',
+        name: 'Nitrile Gloves, XL',
+        status: 'On order',
+        tone: 'pending',
+        location: 'Gowning · Bin G4',
+        building: 'Cleanroom',
+        room: 'Gowning',
+        rack: 'Bin G4',
+        assetTag: 'MPCT-CN-0148',
+        type: 'PPE',
+        quantity: '0 boxes',
+        unitSize: '100 / box',
+        reorderAt: '6 boxes',
+        manufacturer: 'Ansell',
+        model: 'Microflex',
+        serial: '—',
+        custodian: 'Gowning',
+        lastCheck: '2026-07-18',
+        notes: 'Interim: use L from Bin G3 with double-glove protocol.',
+      },
+      {
+        id: 'cn-4',
+        category: 'consumable',
+        name: 'Silicon Wafers, 100 mm',
+        status: 'In stock',
+        tone: 'positive',
+        location: 'Cleanroom stockroom',
+        building: 'Cleanroom',
+        room: 'Stockroom',
+        rack: 'Shelf W1',
+        assetTag: 'MPCT-CN-0095',
+        type: 'Substrate',
+        quantity: '3 cassettes',
+        unitSize: '25 wafers',
+        reorderAt: '1 cassette',
+        manufacturer: 'University Wafer',
+        model: '100 mm prime',
+        serial: 'UW-100-95',
+        custodian: 'Process team',
+        lastCheck: '2026-06-30',
+        notes: '<100> orientation. Keep sealed until load.',
+      },
+    ];
+
+    const CATEGORY_LABELS = {
+      equipment: 'Equipment',
+      accessory: 'Accessories',
+      consumable: 'Consumables',
+    };
+
+    const CATEGORY_SINGULAR = {
+      equipment: 'Equipment',
+      accessory: 'Accessory',
+      consumable: 'Consumable',
+    };
+
+    const SECTIONS = ['identity', 'location', 'status', 'notes'];
+
+    const state = {
+      category: 'equipment',
+      query: '',
+      selectedId: null,
+      activeSection: 'identity',
+    };
+
+    const els = {
+      tabs: [...document.querySelectorAll('.category-tab')],
+      counts: {
+        equipment: document.querySelector('[data-count="equipment"]'),
+        accessory: document.querySelector('[data-count="accessory"]'),
+        consumable: document.querySelector('[data-count="consumable"]'),
+      },
+      search: document.getElementById('inventory-search'),
+      heading: document.getElementById('category-heading'),
+      resultCount: document.getElementById('result-count'),
+      list: document.getElementById('item-list'),
+      previewEmpty: document.getElementById('preview-empty'),
+      previewBody: document.getElementById('preview-body'),
+      previewCategory: document.getElementById('preview-category'),
+      previewTitle: document.getElementById('preview-title'),
+      previewAsset: document.getElementById('preview-asset'),
+      previewStatus: document.getElementById('preview-status'),
+      keyFields: document.getElementById('preview-key-fields'),
+      sectionRail: document.getElementById('section-rail'),
+      sheetScroll: document.getElementById('sheet-scroll'),
+      identityFields: document.getElementById('sec-identity-fields'),
+      locationFields: document.getElementById('sec-location-fields'),
+      statusFields: document.getElementById('sec-status-fields'),
+      notesText: document.getElementById('sec-notes-text'),
+      summary: document.getElementById('workspace-summary'),
+    };
+
+    let flashTimer = null;
+    let scrollSyncLock = false;
+
+    function matchesQuery(item, query) {
+      if (!query) return true;
+      const haystack = [
+        item.name,
+        item.status,
+        item.location,
+        item.assetTag,
+        item.type,
+        item.manufacturer,
+        item.model,
+        item.serial,
+        item.quantity,
+        item.notes,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return haystack.includes(query);
+    }
+
+    function filteredItems() {
+      const q = state.query.trim().toLowerCase();
+      return ITEMS.filter((item) => item.category === state.category && matchesQuery(item, q));
+    }
+
+    function updateCounts() {
+      for (const key of Object.keys(els.counts)) {
+        els.counts[key].textContent = String(ITEMS.filter((i) => i.category === key).length);
+      }
+    }
+
+    function fieldPair(label, value, spanFull) {
+      const wrap = document.createElement('div');
+      wrap.className = spanFull ? 'sheet-field span-full' : 'sheet-field';
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = value || '—';
+      wrap.append(dt, dd);
+      return wrap;
+    }
+
+    function setActiveSection(sectionId, { scroll } = { scroll: false }) {
+      state.activeSection = sectionId;
+      for (const link of els.sectionRail.querySelectorAll('a[data-section]')) {
+        link.classList.toggle('active', link.dataset.section === sectionId);
+      }
+
+      if (scroll) {
+        const target = document.getElementById(`sec-${sectionId}`);
+        if (!target) return;
+        scrollSyncLock = true;
+        target.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'nearest' });
+        for (const sec of els.sheetScroll.querySelectorAll('.preview-section')) {
+          sec.classList.remove('is-flash');
+        }
+        target.classList.add('is-flash');
+        clearTimeout(flashTimer);
+        flashTimer = setTimeout(() => {
+          target.classList.remove('is-flash');
+        }, 700);
+        setTimeout(() => { scrollSyncLock = false; }, 450);
+      }
+    }
+
+    function renderPreview(item) {
+      if (!item) {
+        els.previewEmpty.hidden = false;
+        els.previewBody.hidden = true;
+        return;
+      }
+
+      els.previewEmpty.hidden = true;
+      els.previewBody.hidden = false;
+      els.previewCategory.textContent = CATEGORY_SINGULAR[item.category];
+      els.previewTitle.textContent = item.name;
+      els.previewAsset.textContent = item.assetTag;
+      els.previewStatus.textContent = item.status;
+      els.previewStatus.dataset.tone = item.tone;
+
+      els.keyFields.replaceChildren();
+      if (item.category === 'consumable') {
+        els.keyFields.append(
+          fieldPair('Type', item.type),
+          fieldPair('Location', item.location),
+          fieldPair('On hand', item.quantity),
+          fieldPair('Unit size', item.unitSize),
+          fieldPair('Reorder at', item.reorderAt),
+          fieldPair('Custodian', item.custodian),
+        );
+      } else {
+        els.keyFields.append(
+          fieldPair('Type', item.type),
+          fieldPair('Location', item.location),
+          fieldPair('Manufacturer', item.manufacturer),
+          fieldPair('Model', item.model),
+          fieldPair('Serial', item.serial),
+          fieldPair('Custodian', item.custodian),
+        );
+      }
+
+      els.identityFields.replaceChildren();
+      if (item.category === 'consumable') {
+        els.identityFields.append(
+          fieldPair('Asset / lot ID', item.assetTag),
+          fieldPair('Type', item.type),
+          fieldPair('Manufacturer', item.manufacturer),
+          fieldPair('Product', item.model),
+        );
+      } else {
+        els.identityFields.append(
+          fieldPair('Asset tag', item.assetTag),
+          fieldPair('Type', item.type),
+          fieldPair('Manufacturer', item.manufacturer),
+          fieldPair('Model', item.model),
+          fieldPair('Serial number', item.serial, true),
+        );
+      }
+
+      els.locationFields.replaceChildren(
+        fieldPair('Building / area', item.building),
+        fieldPair('Room / bay', item.room),
+        fieldPair('Rack / station', item.rack),
+        fieldPair('Display location', item.location, true),
+      );
+
+      els.statusFields.replaceChildren(
+        fieldPair('Status', item.status),
+        fieldPair('Custodian', item.custodian),
+        fieldPair('Last check', item.lastCheck),
+        item.category === 'consumable'
+          ? fieldPair('Quantity', item.quantity)
+          : fieldPair('Category', CATEGORY_SINGULAR[item.category]),
+      );
+
+      els.notesText.textContent = item.notes || 'No notes on file.';
+
+      els.sheetScroll.scrollTop = 0;
+      setActiveSection('identity', { scroll: false });
+    }
+
+    function selectItem(id) {
+      state.selectedId = id;
+      const items = filteredItems();
+      const selected = items.find((i) => i.id === id) || null;
+
+      for (const row of els.list.querySelectorAll('.item-row')) {
+        const isSelected = row.dataset.id === id;
+        row.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      }
+      els.list.setAttribute('aria-activedescendant', id || '');
+      renderPreview(selected);
+    }
+
+    function renderList() {
+      const items = filteredItems();
+      els.heading.textContent = CATEGORY_LABELS[state.category];
+      els.resultCount.textContent = items.length === 1 ? '1 item' : `${items.length} items`;
+      els.summary.textContent = `${items.length} ${CATEGORY_LABELS[state.category].toLowerCase()} shown · select a row to open the sheet.`;
+
+      els.list.replaceChildren();
+
+      if (!items.length) {
+        const empty = document.createElement('li');
+        empty.className = 'list-empty';
+        empty.textContent = 'No items match this search.';
+        els.list.append(empty);
+        selectItem(null);
+        return;
+      }
+
+      for (const item of items) {
+        const li = document.createElement('li');
+        li.role = 'none';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item-row';
+        btn.id = item.id;
+        btn.dataset.id = item.id;
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', item.id === state.selectedId ? 'true' : 'false');
+
+        const name = document.createElement('p');
+        name.className = 'item-name';
+        name.textContent = item.name;
+
+        const badge = document.createElement('span');
+        badge.className = 'status-badge';
+        badge.dataset.tone = item.tone;
+        badge.textContent = item.status;
+
+        const meta = document.createElement('p');
+        meta.className = 'item-meta';
+        const cat = document.createElement('span');
+        cat.className = 'item-category';
+        cat.textContent = CATEGORY_SINGULAR[item.category];
+        const loc = document.createElement('span');
+        loc.textContent = item.location;
+        meta.append(cat, loc);
+
+        btn.append(name, badge, meta);
+        btn.addEventListener('click', () => selectItem(item.id));
+        li.append(btn);
+        els.list.append(li);
+      }
+
+      const stillVisible = items.some((i) => i.id === state.selectedId);
+      if (!stillVisible) {
+        selectItem(items[0].id);
+      } else {
+        selectItem(state.selectedId);
+      }
+    }
+
+    els.sectionRail.addEventListener('click', (event) => {
+      const link = event.target.closest('a[data-section]');
+      if (!link) return;
+      event.preventDefault();
+      setActiveSection(link.dataset.section, { scroll: true });
+    });
+
+    els.sheetScroll.addEventListener('scroll', () => {
+      if (scrollSyncLock) return;
+      const scrollTop = els.sheetScroll.scrollTop;
+      let current = SECTIONS[0];
+      for (const id of SECTIONS) {
+        const sec = document.getElementById(`sec-${id}`);
+        if (!sec) continue;
+        if (sec.offsetTop - 24 <= scrollTop) current = id;
+      }
+      if (current !== state.activeSection) {
+        setActiveSection(current, { scroll: false });
+      }
+    });
+
+    els.tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        state.category = tab.dataset.category;
+        els.tabs.forEach((t) => {
+          const active = t === tab;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        state.selectedId = null;
+        renderList();
+      });
+    });
+
+    els.search.addEventListener('input', () => {
+      state.query = els.search.value;
+      renderList();
+    });
+
+    updateCounts();
+    renderList();
+  </script>
+</body>
+</html>

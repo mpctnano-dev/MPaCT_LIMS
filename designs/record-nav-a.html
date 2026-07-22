@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>Prototype A — Numbered progress rail | MPaCT LIMS</title>
+  <style>
+    :root {
+      --color-primary: #002454;
+      --color-accent: #FAC01A;
+      --color-brand-header: #003467;
+      --color-brand-header-text: #FFFFFF;
+      --color-secondary-blue: #0066B2;
+      --color-secondary-green: #007A33;
+      --color-secondary-rust: #CF4527;
+      --color-bg: #F3F5F7;
+      --color-surface: #E9EDF2;
+      --color-surface-raised: #FFFFFF;
+      --color-text: #16202E;
+      --color-text-muted: #5A6675;
+      --color-border: #D5DCE4;
+      --color-border-strong: #BAC4D0;
+      --color-link: #0066B2;
+      --font-sans: Univers, "Univers LT Std", "Helvetica Neue", Arial, Helvetica, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+      --shadow-sm: 0 1px 2px rgba(16, 32, 46, 0.06);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { scroll-behavior: auto !important; }
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      background: var(--color-bg);
+      color: var(--color-text);
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+    }
+
+    a { color: var(--color-link); }
+
+    /* —— Prototype banner (accent strip) —— */
+    .proto-banner {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      min-height: 34px;
+      padding: 0;
+      background: var(--color-accent);
+    }
+
+    /* —— App header —— */
+    .app-header {
+      display: flex;
+      min-height: 80px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px clamp(20px, 4vw, 64px);
+      border-bottom: 3px solid var(--color-accent);
+      background: var(--color-brand-header);
+      color: var(--color-brand-header-text);
+    }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 18px;
+      color: var(--color-brand-header-text);
+      text-decoration: none;
+    }
+
+    .brand-logo {
+      display: block;
+      width: clamp(180px, 18vw, 226px);
+      height: auto;
+    }
+
+    .brand-product {
+      padding: 4px 0 4px 18px;
+      border-left: 1px solid rgba(255, 255, 255, 0.45);
+      color: var(--color-brand-header-text);
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-button {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--color-brand-header-text);
+    }
+
+    /* —— Record shell (static mock of dialog) —— */
+    .record-shell {
+      display: grid;
+      grid-template-rows: 58px minmax(0, 1fr);
+      min-height: calc(100vh - 120px);
+    }
+
+    .record-toolbar {
+      display: grid;
+      align-items: center;
+      grid-template-columns: minmax(80px, 1fr) auto minmax(80px, 1fr);
+      padding: 0 18px;
+      border-bottom: 3px solid var(--color-accent);
+      background: var(--color-primary);
+      color: #FFFFFF;
+    }
+
+    .record-toolbar p {
+      grid-column: 2;
+      margin: 0;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .record-back,
+    .record-close {
+      width: max-content;
+      min-height: 36px;
+      padding: 0 10px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: #FFFFFF;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .record-back { grid-column: 1; grid-row: 1; }
+    .record-close { grid-column: 3; grid-row: 1; justify-self: end; }
+
+    .record-content {
+      min-height: 0;
+    }
+
+    /* —— Masthead —— */
+    .record-masthead {
+      display: flex;
+      min-height: 176px;
+      align-items: end;
+      justify-content: space-between;
+      gap: 32px;
+      padding: 34px clamp(24px, 5vw, 72px) 30px;
+      border-bottom: 1px solid var(--color-border-strong);
+      background: var(--color-surface);
+    }
+
+    .record-eyebrow {
+      display: inline-block;
+      width: max-content;
+      margin: 0;
+      padding: 4px 10px;
+      background: var(--color-accent);
+      color: var(--color-primary);
+      font-size: 0.69rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .record-title {
+      max-width: 900px;
+      margin: 12px 0 13px;
+      font-size: clamp(1.6rem, 3vw, 2.4rem);
+      line-height: 1.12;
+      letter-spacing: -0.015em;
+      font-weight: 700;
+    }
+
+    .record-summary-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+      margin: 0;
+      color: var(--color-text-muted);
+      font-size: 0.86rem;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--color-text);
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .status-badge::before {
+      flex: 0 0 auto;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--color-secondary-rust);
+      content: '';
+    }
+
+    .meta-chip {
+      color: var(--color-text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .record-photo-placeholder {
+      flex: 0 0 auto;
+      display: grid;
+      width: min(28vw, 280px);
+      height: 150px;
+      place-items: center;
+      border: 1px dashed var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-raised);
+      color: var(--color-text-muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* —— Two-column layout —— */
+    .record-layout {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: clamp(30px, 5vw, 76px);
+      padding: 0 clamp(24px, 5vw, 72px) 72px;
+    }
+
+    /* —— Prototype A: Numbered progress rail —— */
+    .record-index {
+      position: sticky;
+      top: 48px;
+      align-self: start;
+      max-height: calc(100svh - 72px);
+      padding: 38px 8px 38px 0;
+      overflow-y: auto;
+    }
+
+    .record-index-label {
+      margin: 0 0 4px 36px;
+      color: var(--color-text-muted);
+      font-size: 0.69rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .progress-rail {
+      position: relative;
+      display: grid;
+      gap: 0;
+      margin: 14px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    /* Continuous muted track behind all steps */
+    .progress-rail::before {
+      position: absolute;
+      top: 14px;
+      bottom: 14px;
+      left: 15px;
+      width: 2px;
+      background: var(--color-border);
+      content: '';
+      z-index: 0;
+    }
+
+    /* Gold progress fill up through the active step (height set by JS) */
+    .progress-rail::after {
+      position: absolute;
+      top: 14px;
+      left: 15px;
+      width: 2px;
+      height: var(--rail-progress, 0px);
+      max-height: calc(100% - 28px);
+      background: var(--color-accent);
+      content: '';
+      z-index: 0;
+      pointer-events: none;
+      transition: height 0.2s ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .progress-rail::after { transition: none; }
+    }
+
+    .progress-rail li {
+      position: relative;
+      z-index: 1;
+    }
+
+    .progress-rail a {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr);
+      align-items: start;
+      gap: 10px;
+      padding: 7px 0 7px 0;
+      color: var(--color-text-muted);
+      font-size: 0.78rem;
+      line-height: 1.3;
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+
+    .progress-rail a:hover {
+      color: var(--color-text);
+    }
+
+    .step-num {
+      position: relative;
+      display: grid;
+      width: 32px;
+      height: 22px;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--color-text-muted);
+      background: var(--color-bg);
+    }
+
+    /* Dot marker on the track */
+    .step-num::after {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--color-border-strong);
+      transform: translate(-50%, -50%);
+      content: '';
+      opacity: 0;
+    }
+
+    .step-label {
+      padding-top: 2px;
+    }
+
+    /* Active: navy text, gold marker + track segment */
+    .progress-rail a.active {
+      color: var(--color-primary);
+      font-weight: 700;
+    }
+
+    .progress-rail a.active .step-num {
+      color: var(--color-primary);
+      font-weight: 700;
+    }
+
+    .progress-rail a.active .step-num::before {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--color-accent);
+      border-radius: 50%;
+      background: var(--color-bg);
+      box-shadow: 0 0 0 3px var(--color-bg);
+      transform: translate(-50%, -50%);
+      content: '';
+      z-index: 1;
+    }
+
+    .progress-rail a.active .step-num::after {
+      width: 6px;
+      height: 6px;
+      background: var(--color-primary);
+      opacity: 1;
+      z-index: 2;
+    }
+
+    /* —— Sections —— */
+    .record-sections {
+      min-width: 0;
+      padding-top: 8px;
+    }
+
+    .record-section {
+      padding: 38px 0 8px;
+      border-top: 1px solid var(--color-border-strong);
+      scroll-margin-top: 64px;
+    }
+
+    .record-section:first-child {
+      border-top: 0;
+    }
+
+    .record-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    .record-section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0;
+      padding-left: 12px;
+      border-left: 4px solid var(--color-accent);
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .section-count {
+      display: inline-grid;
+      min-width: 24px;
+      height: 22px;
+      place-items: center;
+      border-radius: 999px;
+      background: var(--color-surface);
+      color: var(--color-text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .section-edit-button {
+      min-height: 34px;
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-raised);
+      color: var(--color-text);
+      font-size: 0.76rem;
+      font-weight: 700;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .section-edit-button:hover {
+      border-color: var(--color-link);
+      color: var(--color-link);
+    }
+
+    .field-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      margin: 0;
+      border: 1px solid var(--color-border);
+      background: var(--color-border);
+    }
+
+    .field-row {
+      display: grid;
+      min-width: 0;
+      grid-template-columns: minmax(130px, 170px) minmax(0, 1fr);
+      gap: 1px;
+    }
+
+    .field-row.span-full {
+      grid-column: 1 / -1;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      padding: 12px 14px;
+      background: var(--color-surface);
+      color: var(--color-text-muted);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.045em;
+      text-transform: uppercase;
+    }
+
+    .field-value {
+      min-width: 0;
+      margin: 0;
+      padding: 12px 14px;
+      background: var(--color-surface-raised);
+      overflow-wrap: anywhere;
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
+    .field-id,
+    .field-timestamp {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    .field-longtext {
+      white-space: pre-wrap;
+    }
+
+    .section-empty {
+      margin: 0;
+      padding: 18px 0 24px;
+      border-top: 1px solid var(--color-border);
+      color: var(--color-text-muted);
+      font-size: 0.85rem;
+    }
+
+    .record-actions-copy {
+      max-width: 640px;
+      margin: 0 0 18px;
+      color: var(--color-text-muted);
+      font-size: 0.86rem;
+      line-height: 1.55;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn {
+      min-height: 36px;
+      padding: 6px 14px;
+      border: 1px solid var(--color-border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface-raised);
+      color: var(--color-text);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .btn-primary {
+      background: var(--color-primary);
+      border-color: var(--color-primary);
+      color: #FFFFFF;
+    }
+
+    .btn-danger-outline {
+      border-color: var(--color-secondary-rust);
+      color: var(--color-secondary-rust);
+      background: var(--color-surface-raised);
+    }
+
+    @media (max-width: 900px) {
+      .record-layout {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+
+      .record-index {
+        position: relative;
+        top: 0;
+        max-height: none;
+        padding: 24px 0 8px;
+        overflow: visible;
+      }
+
+      .record-index-label {
+        margin-left: 0;
+      }
+
+      .progress-rail {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+        padding-bottom: 8px;
+      }
+
+      .progress-rail::before,
+      .progress-rail::after {
+        display: none;
+      }
+
+      .progress-rail a {
+        grid-template-columns: auto;
+        min-width: max-content;
+        padding: 8px 12px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-sm);
+        background: var(--color-surface-raised);
+      }
+
+      .progress-rail a.active {
+        border-color: var(--color-accent);
+        background: var(--color-surface);
+      }
+
+      .step-num {
+        width: auto;
+        height: auto;
+        background: transparent;
+        text-align: left;
+      }
+
+      .step-num::before,
+      .step-num::after {
+        display: none !important;
+      }
+
+      .record-photo-placeholder {
+        display: none;
+      }
+
+      .field-list {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .brand-product { display: none; }
+      .field-row {
+        grid-template-columns: minmax(110px, 140px) minmax(0, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="proto-banner" aria-hidden="true"></div>
+
+  <header class="app-header">
+    <a class="brand-lockup" href="../index.html" aria-label="NAU MPaCT lab inventory home">
+      <img class="brand-logo" src="../assets/brand/nau-horizontal-wordmark.png" alt="Northern Arizona University" width="678" height="120">
+      <span class="brand-product">MPaCT Lab Inventory</span>
+    </a>
+    <div class="header-actions">
+      <button class="icon-button" type="button" aria-label="Theme (static mock)" tabindex="-1">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 8.5 8.5 0 1 0 20.4 15.2Z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="record-shell">
+    <header class="record-toolbar">
+      <button class="record-back" type="button" tabindex="-1">Back</button>
+      <p>Equipment details</p>
+      <button class="record-close" type="button" aria-label="Close details" tabindex="-1">Close</button>
+    </header>
+
+    <div class="record-content" id="record-scroll">
+      <div class="record-masthead">
+        <div>
+          <p class="record-eyebrow">Equipment</p>
+          <h1 class="record-title" id="record-title">Vector Network Analyzer</h1>
+          <p class="record-summary-line">
+            <span class="status-badge">Stored in Crate</span>
+            <span class="meta-chip">MPCT-EQ-0142</span>
+            <span>Keysight · N5247B</span>
+          </p>
+        </div>
+        <div class="record-photo-placeholder" aria-hidden="true">No photo</div>
+      </div>
+
+      <div class="record-layout">
+        <nav class="record-index" aria-label="Detail sections">
+          <p class="record-index-label">On this item</p>
+          <ol class="progress-rail" id="progress-rail">
+            <li><a href="#section-identification" class="active" aria-current="true"><span class="step-num">01</span><span class="step-label">Identification</span></a></li>
+            <li><a href="#section-location-and-ownership"><span class="step-num">02</span><span class="step-label">Location and ownership</span></a></li>
+            <li><a href="#section-physical-and-environmental-requirements"><span class="step-num">03</span><span class="step-label">Physical and environmental requirements</span></a></li>
+            <li><a href="#section-installation-and-training"><span class="step-num">04</span><span class="step-label">Installation and training</span></a></li>
+            <li><a href="#section-financial"><span class="step-num">05</span><span class="step-label">Financial</span></a></li>
+            <li><a href="#section-maintenance"><span class="step-num">06</span><span class="step-label">Maintenance</span></a></li>
+            <li><a href="#section-compliance-and-safety"><span class="step-num">07</span><span class="step-label">Compliance and safety</span></a></li>
+            <li><a href="#section-history"><span class="step-num">08</span><span class="step-label">History</span></a></li>
+            <li><a href="#section-custom-fields"><span class="step-num">09</span><span class="step-label">Custom fields</span></a></li>
+            <li><a href="#section-documents"><span class="step-num">10</span><span class="step-label">Documents</span></a></li>
+            <li><a href="#section-service-history"><span class="step-num">11</span><span class="step-label">Service history</span></a></li>
+            <li><a href="#section-linked-consumables"><span class="step-num">12</span><span class="step-label">Linked consumables</span></a></li>
+            <li><a href="#section-linked-accessories"><span class="step-num">13</span><span class="step-label">Linked accessories</span></a></li>
+            <li><a href="#section-actions"><span class="step-num">14</span><span class="step-label">Actions</span></a></li>
+          </ol>
+        </nav>
+
+        <div class="record-sections">
+          <section class="record-section" id="section-identification" data-section-title="Identification">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Identification</h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Edit</button>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row">
+                  <div class="field-label">Asset tag</div>
+                  <p class="field-value field-id">MPCT-EQ-0142</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Equipment name</div>
+                  <p class="field-value">Vector Network Analyzer</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Equipment type</div>
+                  <p class="field-value">RF / Microwave</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Manufacturer</div>
+                  <p class="field-value">Keysight</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Model</div>
+                  <p class="field-value">N5247B</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Serial number</div>
+                  <p class="field-value field-id">MY58240123</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Status</div>
+                  <p class="field-value"><span class="status-badge">Stored in Crate</span></p>
+                </div>
+                <div class="field-row span-full">
+                  <div class="field-label">Description</div>
+                  <p class="field-value field-longtext">67 GHz PNA-X network analyzer used for S-parameter characterization of RF components and antenna assemblies. Currently staged for relocation to Building 90.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section" id="section-location-and-ownership" data-section-title="Location and ownership">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Location and ownership</h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Edit</button>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row">
+                  <div class="field-label">Current physical location</div>
+                  <p class="field-value">Building 90 · Crate staging</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Department or college owner</div>
+                  <p class="field-value">CEIAS · MPaCT</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Current owner</div>
+                  <p class="field-value">Dr. A. Chen</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Custodian</div>
+                  <p class="field-value">Lab Operations</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Lab director</div>
+                  <p class="field-value">Dr. R. Patel</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Technician</div>
+                  <p class="field-value">J. Morales</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section" id="section-physical-and-environmental-requirements" data-section-title="Physical and environmental requirements">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Physical and environmental requirements</h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Edit</button>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row">
+                  <div class="field-label">Physical dimensions</div>
+                  <p class="field-value">48 × 55 × 28 cm</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Equipment weight</div>
+                  <p class="field-value">32 kg</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Power type</div>
+                  <p class="field-value">120 V AC</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">UPS requirement</div>
+                  <p class="field-value">Yes</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Temperature range</div>
+                  <p class="field-value">18–28 °C</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Humidity</div>
+                  <p class="field-value">20–80% RH non-condensing</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section" id="section-installation-and-training" data-section-title="Installation and training">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Installation and training</h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Edit</button>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row">
+                  <div class="field-label">Installation type</div>
+                  <p class="field-value">Bench</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Installation status</div>
+                  <p class="field-value">Deferred — relocation pending</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Loan status</div>
+                  <p class="field-value">Not on loan</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Training scheduled</div>
+                  <p class="field-value field-id">2026-09-14</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section" id="section-financial" data-section-title="Financial">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Financial</h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Edit</button>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row">
+                  <div class="field-label">Purchase order</div>
+                  <p class="field-value field-id">PO-2024-1187</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Equipment price</div>
+                  <p class="field-value field-id">$186,400.00</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Primary vendor</div>
+                  <p class="field-value">Keysight Technologies</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Warranty expiration</div>
+                  <p class="field-value field-id">2027-03-01</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section" id="section-maintenance" data-section-title="Maintenance">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Maintenance</h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Edit</button>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row">
+                  <div class="field-label">PM schedule frequency</div>
+                  <p class="field-value">Annual</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Next PM due</div>
+                  <p class="field-value field-id">2026-11-12</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Last calibration</div>
+                  <p class="field-value field-id">2025-10-08</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Next calibration due</div>
+                  <p class="field-value field-id">2026-10-08</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section" id="section-compliance-and-safety" data-section-title="Compliance and safety">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Compliance and safety</h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Edit</button>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row">
+                  <div class="field-label">Required regulatory body</div>
+                  <p class="field-value">None</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Safety inspection</div>
+                  <p class="field-value field-id">2025-08-20</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Next inspection due</div>
+                  <p class="field-value field-id">2026-08-20</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Required operator training</div>
+                  <p class="field-value">Yes</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section" id="section-history" data-section-title="History">
+            <div class="record-section-header">
+              <h3 class="record-section-title">History</h3>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row">
+                  <div class="field-label">Created</div>
+                  <p class="field-value field-timestamp">2024-02-14 09:22 MST</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Last updated</div>
+                  <p class="field-value field-timestamp">2026-07-18 14:05 MST</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section" id="section-custom-fields" data-section-title="Custom fields">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Custom fields</h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Edit</button>
+            </div>
+            <p class="section-empty">No custom fields are defined.</p>
+          </section>
+
+          <section class="record-section" id="section-documents" data-section-title="Documents">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Documents <span class="section-count">2</span></h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Manage</button>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row span-full">
+                  <div class="field-label">Manual</div>
+                  <p class="field-value"><a href="#" onclick="return false;">N5247B_User_Guide.pdf</a></p>
+                </div>
+                <div class="field-row span-full">
+                  <div class="field-label">Calibration cert</div>
+                  <p class="field-value"><a href="#" onclick="return false;">CalCert_2025-10-08.pdf</a></p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section" id="section-service-history" data-section-title="Service history">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Service history <span class="section-count">1</span></h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Add</button>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row">
+                  <div class="field-label">Date</div>
+                  <p class="field-value field-id">2025-10-08</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Type</div>
+                  <p class="field-value">Calibration</p>
+                </div>
+                <div class="field-row span-full">
+                  <div class="field-label">Notes</div>
+                  <p class="field-value field-longtext">Annual calibration completed by Keysight on-site. All ports within specification.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section" id="section-linked-consumables" data-section-title="Linked consumables">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Linked consumables <span class="section-count">0</span></h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Link</button>
+            </div>
+            <p class="section-empty">No linked consumables have been added.</p>
+          </section>
+
+          <section class="record-section" id="section-linked-accessories" data-section-title="Linked accessories">
+            <div class="record-section-header">
+              <h3 class="record-section-title">Linked accessories <span class="section-count">2</span></h3>
+              <button class="section-edit-button" type="button" tabindex="-1">Link</button>
+            </div>
+            <div class="record-section-body">
+              <div class="field-list">
+                <div class="field-row">
+                  <div class="field-label">Asset tag</div>
+                  <p class="field-value field-id">MPCT-AC-0031</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Name</div>
+                  <p class="field-value">Calibration kit 85056A</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Asset tag</div>
+                  <p class="field-value field-id">MPCT-AC-0044</p>
+                </div>
+                <div class="field-row">
+                  <div class="field-label">Name</div>
+                  <p class="field-value">Test port cable set</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="record-section record-actions-section" id="section-actions" data-section-title="Actions">
+            <h3 class="record-section-title">Actions</h3>
+            <p class="record-actions-copy">Administrative actions for this equipment record. Changes here affect the live inventory once this pattern ships.</p>
+            <div class="action-row">
+              <button class="btn btn-primary" type="button" tabindex="-1">Duplicate record</button>
+              <button class="btn" type="button" tabindex="-1">Export PDF</button>
+              <button class="btn btn-danger-outline" type="button" tabindex="-1">Archive</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const links = Array.from(document.querySelectorAll('#progress-rail a'));
+      const sections = Array.from(document.querySelectorAll('.record-section'));
+      if (!links.length || !sections.length) return;
+
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+      const rail = document.getElementById('progress-rail');
+
+      function updateRailProgress(activeLink) {
+        if (!rail || !activeLink || window.matchMedia('(max-width: 900px)').matches) {
+          if (rail) rail.style.setProperty('--rail-progress', '0px');
+          return;
+        }
+        const num = activeLink.querySelector('.step-num');
+        if (!num) return;
+        const railRect = rail.getBoundingClientRect();
+        const numRect = num.getBoundingClientRect();
+        const centerY = numRect.top + numRect.height / 2 - railRect.top - 14;
+        rail.style.setProperty('--rail-progress', Math.max(0, centerY) + 'px');
+      }
+
+      function setActive(id) {
+        let activeLink = null;
+        for (const link of links) {
+          const active = link.getAttribute('href') === '#' + id;
+          link.classList.toggle('active', active);
+          if (active) {
+            link.setAttribute('aria-current', 'true');
+            activeLink = link;
+          } else {
+            link.removeAttribute('aria-current');
+          }
+        }
+        updateRailProgress(activeLink);
+      }
+
+      for (const link of links) {
+        link.addEventListener('click', function (event) {
+          const id = link.getAttribute('href').slice(1);
+          const target = document.getElementById(id);
+          if (!target) return;
+          event.preventDefault();
+          target.scrollIntoView({
+            behavior: reduceMotion.matches ? 'auto' : 'smooth',
+            block: 'start',
+          });
+          setActive(id);
+          history.replaceState(null, '', '#' + id);
+        });
+      }
+
+      let queued = false;
+      function updateFromScroll() {
+        queued = false;
+        const fold = window.scrollY + window.innerHeight / 3;
+        let currentId = sections[0].id;
+        for (const section of sections) {
+          const top = section.getBoundingClientRect().top + window.scrollY;
+          if (top <= fold) currentId = section.id;
+        }
+        if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4) {
+          currentId = sections[sections.length - 1].id;
+        }
+        setActive(currentId);
+      }
+
+      function onScroll() {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(updateFromScroll);
+      }
+
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll);
+
+      if (location.hash) {
+        const id = location.hash.slice(1);
+        if (document.getElementById(id)) setActive(id);
+      }
+      updateFromScroll();
+    })();
+  </script>
+</body>
+</html>
