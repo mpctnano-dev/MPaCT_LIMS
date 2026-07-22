@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - feature/phase1-site
+      - feat/record-view-redesign
+      - main
   workflow_dispatch:
 
 permissions:
@@ -26,7 +28,7 @@ jobs:
       - name: Package public files
         run: |
           mkdir _site
-          cp index.html _site/
+          cp index.html account.html access.html accept-invite.html _site/
           cp -R assets css js _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
