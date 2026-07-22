@@ -27,20 +27,45 @@
           </g>
         </svg>
       </button>
-      <button id="account-button" class="account-button" type="button" aria-label="Open account menu" aria-expanded="false" aria-controls="account-popover" hidden>
-        <span id="account-avatar" aria-hidden="true">?</span>
-      </button>
-      <section id="account-popover" class="account-popover" aria-label="Account" hidden>
-        <div class="account-identity">
-          <span id="account-avatar-large" class="account-avatar-large" aria-hidden="true">?</span>
-          <div>
-            <strong id="account-email"></strong>
-            <span id="account-role"></span>
+      <div id="account-menu" class="account-menu">
+        <button id="account-button" class="account-button" type="button" aria-label="Open account menu" aria-expanded="false" aria-controls="account-popover" hidden>
+          <svg class="account-user-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.25"></circle>
+            <path d="M5.75 19c.75-3.35 2.85-5 6.25-5s5.5 1.65 6.25 5"></path>
+          </svg>
+          <span id="account-avatar" hidden aria-hidden="true">?</span>
+          <span id="account-presence" class="account-presence" data-availability="free" aria-hidden="true"></span>
+        </button>
+        <section id="account-popover" class="account-popover" aria-label="Account" hidden>
+          <div class="account-identity">
+            <span class="account-avatar-wrap">
+              <span id="account-avatar-large" class="account-avatar-large" aria-hidden="true">?</span>
+              <span id="account-presence-large" class="account-presence account-presence-large" data-availability="free" aria-hidden="true"></span>
+            </span>
+            <div>
+              <strong id="account-display-name"></strong>
+              <span id="account-email"></span>
+              <span id="account-role"></span>
+            </div>
           </div>
-        </div>
-        <p id="account-mode" class="account-mode"></p>
-        <button id="sign-out-btn" class="account-action" type="button">Sign out</button>
-      </section>
+
+          <div id="account-availability-field" class="filter-field account-availability-field">
+            <label for="availability-select">Availability</label>
+            <select id="availability-select" aria-describedby="availability-status">
+              <option value="free">Free</option>
+              <option value="busy">Busy</option>
+              <option value="away">Away</option>
+            </select>
+            <p id="availability-status" class="account-status" role="status" aria-live="polite" hidden></p>
+          </div>
+
+          <nav class="account-nav" aria-label="Account navigation">
+            <a class="account-action" href="account.html">Profile</a>
+            <a id="open-access-admin" class="account-action" href="account.html#access" hidden>Access management</a>
+            <button id="sign-out-btn" class="account-action" type="button">Sign out</button>
+          </nav>
+        </section>
+      </div>
     </div>
   </header>
 

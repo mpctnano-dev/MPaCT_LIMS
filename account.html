@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>NAU | Account</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inventory.css">
+</head>
+<body>
+  <header class="app-header account-header">
+    <a class="brand-lockup" href="index.html" aria-label="NAU MPaCT lab inventory home">
+      <img class="brand-logo" src="assets/brand/nau-horizontal-wordmark.png" alt="Northern Arizona University" width="678" height="120">
+      <span class="brand-product">MPaCT Lab Inventory</span>
+    </a>
+    <div class="header-actions">
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to dark theme">
+        <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path class="theme-icon-moon" d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 8.5 8.5 0 1 0 20.4 15.2Z"></path>
+          <g class="theme-icon-sun">
+            <circle cx="12" cy="12" r="3.5"></circle>
+            <path d="M12 2V4M12 20V22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12H4M20 12H22M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9"></path>
+          </g>
+        </svg>
+      </button>
+      <button id="account-sign-out" class="account-sign-out" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M14 8l4 4-4 4M18 12H9"></path>
+        </svg>
+        <span>Sign out</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="account-auth-gate" class="inventory-app" hidden>
+    <p class="workspace-message">Checking your session…</p>
+  </main>
+
+  <main id="account-error" class="inventory-app" hidden>
+    <section class="workspace-heading" aria-labelledby="account-error-title">
+      <div>
+        <p class="workspace-kicker">Account</p>
+        <h1 id="account-error-title">Unable to open account</h1>
+      </div>
+    </section>
+    <p id="account-error-message" class="workspace-message error">Something went wrong.</p>
+    <a class="btn btn-primary" href="index.html">Back to inventory</a>
+  </main>
+
+  <main id="account-app" class="inventory-app account-page" hidden>
+    <section class="workspace-heading" aria-labelledby="account-page-title">
+      <div>
+        <p class="workspace-kicker">Account</p>
+        <h1 id="account-page-title">Profile</h1>
+      </div>
+      <p id="account-page-summary" class="workspace-summary"></p>
+    </section>
+
+    <nav class="category-tabs account-tabs" role="tablist" aria-label="Account sections">
+      <a id="profile-tab" class="category-tab active" role="tab" href="#profile" data-section-link="profile" aria-controls="profile" aria-selected="true" tabindex="0">Profile</a>
+      <a id="access-nav-link" class="category-tab" role="tab" href="#access" data-section-link="access" aria-controls="access" aria-selected="false" tabindex="-1" hidden>Access management</a>
+    </nav>
+
+    <section id="profile" class="account-section" role="tabpanel" aria-labelledby="profile-tab">
+      <header class="ledger-heading account-section-heading">
+        <p class="ledger-label">Your details</p>
+        <h2>Personal information</h2>
+      </header>
+      <p class="account-section-copy">Keep your directory details and availability current. Email and role are managed by an administrator.</p>
+
+      <form id="profile-form" class="account-form">
+        <div class="account-form-grid profile-form-grid">
+          <div class="auth-field">
+            <label for="profile-first-name">First name</label>
+            <input id="profile-first-name" name="first_name" type="text" autocomplete="given-name" maxlength="60">
+          </div>
+          <div class="auth-field">
+            <label for="profile-last-name">Last name</label>
+            <input id="profile-last-name" name="last_name" type="text" autocomplete="family-name" maxlength="60">
+          </div>
+          <div class="auth-field">
+            <label for="profile-department">Department</label>
+            <input id="profile-department" name="department" type="text" autocomplete="organization" maxlength="120">
+          </div>
+          <div class="auth-field">
+            <label for="profile-availability">Availability</label>
+            <select id="profile-availability" name="availability">
+              <option value="free">Free</option>
+              <option value="busy">Busy</option>
+              <option value="away">Away</option>
+            </select>
+          </div>
+          <div class="auth-field">
+            <label for="profile-email">Email</label>
+            <input id="profile-email" name="email" type="email" readonly>
+          </div>
+          <div class="auth-field">
+            <label for="profile-role">Role</label>
+            <input id="profile-role" name="role" type="text" readonly>
+          </div>
+        </div>
+        <div class="account-form-actions">
+          <button type="submit" class="btn btn-primary">Save profile</button>
+          <a class="btn btn-secondary account-back-link" href="index.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14.5 6.5 9 12l5.5 5.5M9.5 12H20"></path>
+            </svg>
+            <span>Back to inventory</span>
+          </a>
+        </div>
+        <p id="profile-status" class="account-status account-form-status" role="status" aria-live="polite" hidden></p>
+      </form>
+    </section>
+
+    <section id="access" class="account-section" role="tabpanel" aria-labelledby="access-nav-link" hidden>
+      <p class="account-section-copy account-access-copy">Provision staff with email and role, then manage directory details and access from one place.</p>
+      <p id="access-status" class="account-status access-status" role="status" aria-live="polite" hidden></p>
+
+      <div class="access-layout">
+        <section class="account-invite-panel" aria-labelledby="invite-title">
+          <header class="ledger-heading account-section-heading">
+            <p class="ledger-label">Provisioning</p>
+            <h2 id="invite-title">Invite member</h2>
+          </header>
+          <p class="account-section-copy">Email and role are required. Names and department can be added now or later.</p>
+
+          <form id="invite-form" class="account-form invite-form">
+            <div class="account-form-grid account-invite-grid">
+              <div class="auth-field">
+                <label for="invite-email">Email</label>
+                <input id="invite-email" name="email" type="email" autocomplete="off" required maxlength="254">
+              </div>
+              <div class="auth-field">
+                <label for="invite-role">Role</label>
+                <select id="invite-role" name="role" required>
+                  <option value="viewer" selected>Viewer</option>
+                  <option value="editor">Editor</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <div class="auth-field">
+                <label for="invite-first-name">First name</label>
+                <input id="invite-first-name" name="first_name" type="text" maxlength="60" autocomplete="off">
+              </div>
+              <div class="auth-field">
+                <label for="invite-last-name">Last name</label>
+                <input id="invite-last-name" name="last_name" type="text" maxlength="60" autocomplete="off">
+              </div>
+              <div class="auth-field">
+                <label for="invite-department">Department</label>
+                <input id="invite-department" name="department" type="text" maxlength="120" autocomplete="organization">
+              </div>
+            </div>
+            <div class="account-form-actions">
+              <button type="submit" class="btn btn-primary">Send invite</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="access-directory" aria-labelledby="members-title">
+          <header class="ledger-heading account-section-heading">
+            <p class="ledger-label">Directory</p>
+            <h2 id="members-title">Members</h2>
+          </header>
+          <p class="account-section-copy">Role and access controls stay visible. Open a member’s profile only when details need editing.</p>
+          <div id="access-list" class="access-list"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/account-page.js"></script>
+</body>
+</html>

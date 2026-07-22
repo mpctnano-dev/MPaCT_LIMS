@@ -10,6 +10,7 @@ import {
   signIn,
   signOut,
   subscribeToAuthChanges,
+  updateOwnProfile,
 } from './storage.js';
 import {
   buildInventoryPatch,
@@ -17,6 +18,12 @@ import {
   getEditorSections,
 } from './inventory-editor.js';
 import { recordId } from './workspace-contract.js';
+import {
+  availabilityLabel,
+  formatProfileName,
+  normalizeAvailability,
+  profileInitials,
+} from './profile.js';
 import {
   CATEGORY_ORDER,
   DOCUMENT_FIELDS,
@@ -68,13 +75,20 @@ const inventoryApp = document.getElementById('inventory-app');
 const signInForm = document.getElementById('sign-in-form');
 const signInError = document.getElementById('sign-in-error');
 const signOutButton = document.getElementById('sign-out-btn');
+const accountMenu = document.getElementById('account-menu');
 const accountButton = document.getElementById('account-button');
 const accountPopover = document.getElementById('account-popover');
 const accountAvatar = document.getElementById('account-avatar');
 const accountAvatarLarge = document.getElementById('account-avatar-large');
+const accountDisplayName = document.getElementById('account-display-name');
 const accountEmail = document.getElementById('account-email');
 const accountRole = document.getElementById('account-role');
-const accountMode = document.getElementById('account-mode');
+const accountPresence = document.getElementById('account-presence');
+const accountPresenceLarge = document.getElementById('account-presence-large');
+const accountAvailabilityField = document.getElementById('account-availability-field');
+const availabilitySelect = document.getElementById('availability-select');
+const availabilityStatus = document.getElementById('availability-status');
+const openAccessAdmin = document.getElementById('open-access-admin');
 const themeToggle = document.getElementById('theme-toggle');
 const workspaceLoading = document.getElementById('workspace-loading');
 const workspaceError = document.getElementById('workspace-error');
@@ -104,6 +118,10 @@ const confirmCancel = document.getElementById('confirm-cancel');
 const confirmSubmit = document.getElementById('confirm-submit');
 
 syncThemeButton(initTheme());
+
+const ACCOUNT_MENU_CLOSE_DELAY_MS = 160;
+let accountMenuPinned = false;
+let accountMenuCloseTimer = null;
 
 themeToggle.addEventListener('click', () => {
   syncThemeButton(toggleTheme());
@@ -141,12 +159,72 @@ signOutButton.addEventListener('click', async () => {
 });
 
 accountButton.addEventListener('click', () => {
+  if (accountPopover.hidden) {
+    accountMenuPinned = true;
+    openAccountPopover();
+    return;
+  }
+  if (!accountMenuPinned) {
+    accountMenuPinned = true;
+    return;
+  }
+  closeAccountPopover();
+});
+
+accountMenu?.addEventListener('pointerenter', (event) => {
+  if (event.pointerType !== 'mouse') return;
+  cancelAccountMenuClose();
   if (accountPopover.hidden) openAccountPopover();
-  else closeAccountPopover();
+});
+
+accountMenu?.addEventListener('pointerleave', (event) => {
+  if (event.pointerType === 'mouse') scheduleAccountMenuClose();
+});
+
+accountMenu?.addEventListener('focusin', () => {
+  cancelAccountMenuClose();
+  if (accountPopover.hidden) openAccountPopover();
+});
+
+accountMenu?.addEventListener('focusout', (event) => {
+  if (accountMenu?.contains(event.relatedTarget)) return;
+  scheduleAccountMenuClose();
+});
+
+availabilitySelect?.addEventListener('change', async () => {
+  const next = normalizeAvailability(availabilitySelect.value);
+  const current = normalizeAvailability(getWorkspace()?.profile?.availability);
+  if (next === current) return;
+
+  if (availabilityStatus) {
+    availabilityStatus.textContent = '';
+    availabilityStatus.hidden = true;
+  }
+  if (accountAvailabilityField) accountAvailabilityField.dataset.saving = 'true';
+  availabilitySelect.disabled = true;
+  try {
+    await updateOwnProfile({ availability: next });
+    if (availabilityStatus) {
+      availabilityStatus.textContent = `${availabilityLabel(next)} availability saved.`;
+      availabilityStatus.dataset.state = 'success';
+      availabilityStatus.hidden = false;
+    }
+    syncAccountIdentity();
+  } catch (error) {
+    availabilitySelect.value = current;
+    if (availabilityStatus) {
+      availabilityStatus.textContent = error.message;
+      availabilityStatus.dataset.state = 'error';
+      availabilityStatus.hidden = false;
+    }
+  } finally {
+    availabilitySelect.disabled = false;
+    if (accountAvailabilityField) delete accountAvailabilityField.dataset.saving;
+  }
 });
 
 document.addEventListener('click', (event) => {
-  if (accountPopover.hidden || event.target.closest('.header-actions')) return;
+  if (accountPopover.hidden || event.target.closest('#account-menu')) return;
   closeAccountPopover();
 });
 
@@ -351,7 +429,10 @@ function syncCategoryTabs() {
 function syncWorkspaceSummary() {
   const total = CATEGORY_ORDER.reduce((sum, category) => sum + getRecords(category).length, 0);
   const loadedTime = state.loadedAt?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const access = getWorkspace()?.capabilities.inventoryWrite ? 'administrator' : 'read only';
+  const role = getWorkspace()?.profile.role;
+  const access = role
+    ? `${role.charAt(0).toUpperCase()}${role.slice(1)}`
+    : (getWorkspace()?.capabilities.inventoryWrite ? 'Can edit' : 'Read only');
   workspaceSummary.textContent = `${total} active items · loaded ${loadedTime} · ${access}`;
 }
 
@@ -1741,36 +1822,81 @@ function element(tagName, className, text) {
   return node;
 }
 
-function accountInitials(email) {
-  const localPart = email.split('@')[0] ?? '';
-  const parts = localPart.split(/[._-]+/).filter(Boolean);
-  const initials = parts.slice(0, 2).map((part) => part.charAt(0)).join('');
-  return (initials || localPart.charAt(0) || '?').toUpperCase();
+function syncAccountIdentity() {
+  const profile = getWorkspace()?.profile;
+  const email = profile?.email || state.email;
+  const displayName = formatProfileName(profile, email);
+  const initials = profileInitials(profile, email);
+  const availability = normalizeAvailability(profile?.availability);
+  const role = profile?.role;
+
+  if (accountAvatar) accountAvatar.textContent = initials;
+  if (accountAvatarLarge) accountAvatarLarge.textContent = initials;
+  if (accountDisplayName) accountDisplayName.textContent = displayName;
+  if (accountEmail) accountEmail.textContent = email;
+  if (accountRole) {
+    accountRole.textContent = role
+      ? `${role.charAt(0).toUpperCase()}${role.slice(1)} access`
+      : '';
+  }
+
+  setPresenceDot(accountPresence, availability);
+  setPresenceDot(accountPresenceLarge, availability);
+  if (availabilitySelect && document.activeElement !== availabilitySelect) {
+    availabilitySelect.value = availability;
+  }
+
+  if (accountButton) {
+    accountButton.title = `${displayName} · ${availabilityLabel(availability)}`;
+    accountButton.setAttribute(
+      'aria-label',
+      accountPopover?.hidden === false
+        ? 'Close account menu'
+        : `Open account menu for ${displayName}, ${availabilityLabel(availability)}`
+    );
+  }
+
+  if (openAccessAdmin) {
+    openAccessAdmin.hidden = getWorkspace()?.capabilities.accessManage !== true;
+  }
 }
 
-function syncAccountIdentity() {
-  const initials = accountInitials(state.email);
-  accountAvatar.textContent = initials;
-  accountAvatarLarge.textContent = initials;
-  accountEmail.textContent = state.email;
-  const role = getWorkspace()?.profile.role;
-  accountRole.textContent = role ? `${role.charAt(0).toUpperCase()}${role.slice(1)} access` : '';
-  accountMode.textContent = getWorkspace()?.capabilities.inventoryWrite
-    ? 'You can add, edit, and archive active inventory items.'
-    : 'You have read-only access to the active inventory.';
+function setPresenceDot(node, availability) {
+  if (!node) return;
+  const value = normalizeAvailability(availability);
+  node.dataset.availability = value;
+  node.title = availabilityLabel(value);
 }
 
 function openAccountPopover() {
+  cancelAccountMenuClose();
+  syncAccountIdentity();
   accountPopover.hidden = false;
   accountButton.setAttribute('aria-expanded', 'true');
   accountButton.setAttribute('aria-label', 'Close account menu');
 }
 
 function closeAccountPopover({ restoreFocus = false } = {}) {
+  cancelAccountMenuClose();
+  accountMenuPinned = false;
   accountPopover.hidden = true;
   accountButton.setAttribute('aria-expanded', 'false');
-  accountButton.setAttribute('aria-label', 'Open account menu');
+  syncAccountIdentity();
   if (restoreFocus && !accountButton.hidden) accountButton.focus();
+}
+
+function scheduleAccountMenuClose() {
+  if (accountMenuPinned) return;
+  cancelAccountMenuClose();
+  accountMenuCloseTimer = window.setTimeout(() => {
+    if (!accountMenuPinned) closeAccountPopover();
+  }, ACCOUNT_MENU_CLOSE_DELAY_MS);
+}
+
+function cancelAccountMenuClose() {
+  if (accountMenuCloseTimer === null) return;
+  window.clearTimeout(accountMenuCloseTimer);
+  accountMenuCloseTimer = null;
 }
 
 function syncThemeButton(theme) {
