@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>NAU | Activate account</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inventory.css">
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand-lockup" href="index.html" aria-label="NAU MPaCT lab inventory home">
+      <img class="brand-logo" src="assets/brand/nau-horizontal-wordmark.png" alt="Northern Arizona University" width="678" height="120">
+      <span class="brand-product">MPaCT Lab Inventory</span>
+    </a>
+    <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to dark theme">
+      <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path class="theme-icon-moon" d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 8.5 8.5 0 1 0 20.4 15.2Z"></path>
+        <g class="theme-icon-sun">
+          <circle cx="12" cy="12" r="3.5"></circle>
+          <path d="M12 2V4M12 20V22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12H4M20 12H22M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9"></path>
+        </g>
+      </svg>
+    </button>
+  </header>
+
+  <main class="invite-activation">
+    <section class="invite-activation-panel" aria-labelledby="invite-activation-title">
+      <p class="workspace-kicker">Account invitation</p>
+      <h1 id="invite-activation-title">Set your password</h1>
+      <p class="invite-activation-copy">Choose a password to activate your MPaCT Lab Inventory account.</p>
+
+      <p id="invite-checking" class="invite-checking" role="status">Checking invitation…</p>
+
+      <form id="invite-activation-form" class="account-form" hidden>
+        <p id="invite-account-email" class="invite-account-email"></p>
+        <div class="auth-field">
+          <label for="invite-password">New password</label>
+          <input id="invite-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+          <p class="invite-field-hint">Use at least 8 characters.</p>
+        </div>
+        <div class="auth-field">
+          <label for="invite-password-confirmation">Confirm password</label>
+          <input id="invite-password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <button class="btn btn-primary invite-activation-submit" type="submit">Activate account</button>
+        <p id="invite-activation-status" class="account-status invite-activation-status" role="alert" hidden></p>
+      </form>
+
+      <div id="invite-invalid" class="invite-invalid" hidden>
+        <h2>This invitation cannot be opened</h2>
+        <p>The link may be invalid or expired. Ask an administrator to send a new invitation.</p>
+        <a class="btn btn-secondary" href="index.html">Go to sign in</a>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/invite-onboarding.js"></script>
+</body>
+</html>
