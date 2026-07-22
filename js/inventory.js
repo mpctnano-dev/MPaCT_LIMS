@@ -1,4 +1,5 @@
 import { initTheme, toggleTheme } from './theme.js';
+import { sectionIcon } from './record-icons.js';
 import {
   archiveInventoryRecord,
   getRecord,
@@ -288,7 +289,8 @@ recordBack.addEventListener('click', async () => {
     confirmLabel: 'Leave and discard',
   })) return;
   const previous = state.recordHistory.pop();
-  if (!previous) return;
+  // Nothing to go back to: the arrow doubles as the dialog's close control.
+  if (!previous) { requestRecordClose(); return; }
   showRecord(previous.category, previous.id, { pushCurrent: false });
 });
 
@@ -604,7 +606,6 @@ function showRecord(category, id, { trigger = null, pushCurrent = true } = {}) {
   state.editorSections = [];
   state.editingSection = null;
   renderRecord(category, record);
-  recordBack.hidden = state.recordHistory.length === 0;
   if (!recordDialog.open) recordDialog.showModal();
   recordContent.scrollTop = 0;
   requestAnimationFrame(() => recordClose.focus());
@@ -746,15 +747,24 @@ function createRecordHeader(record, schema) {
   }
   header.append(copy);
 
-  const photoUrl = safeImageUrl(readPath(record, schema.photoPath));
-  if (photoUrl) {
-    const image = document.createElement('img');
-    image.className = 'record-photo';
-    image.src = photoUrl;
-    image.alt = `${displayText(readPath(record, schema.namePath))} photo`;
-    header.append(image);
-  }
+  const keyFacts = createKeyFacts(record, schema);
+  if (keyFacts) header.append(keyFacts);
   return header;
+}
+
+function createKeyFacts(record, schema) {
+  const facts = (schema.keyFacts ?? []).filter((fact) => hasValue(readPath(record, fact.path)));
+  if (facts.length === 0) return null;
+  const list = element('dl', 'record-keyfacts');
+  for (const fact of facts) {
+    const item = element('div', 'record-keyfact');
+    item.append(element('dt', 'record-keyfact-label', fact.label));
+    const value = element('dd', 'record-keyfact-value');
+    renderFieldValue(value, readPath(record, fact.path), fact.type);
+    item.append(value);
+    list.append(item);
+  }
+  return list;
 }
 
 function createRecordActionsSection(category, record, schema) {
@@ -781,7 +791,6 @@ function openCreateRecord(category) {
   state.activeRecord = { category, id: null };
   state.recordMode = 'create';
   state.editorSections = getEditorSections(category, getWorkspace(), {});
-  recordBack.hidden = true;
   renderCreateRecord(category);
   recordDialog.showModal();
   recordContent.scrollTop = 0;
@@ -806,11 +815,6 @@ function renderCreateRecord(category) {
   );
   title.id = 'record-title';
   copy.append(title);
-  copy.append(element(
-    'p',
-    'editor-intro',
-    'Enter the known information now. Optional fields can be completed later.'
-  ));
   masthead.append(copy);
   form.append(masthead);
 
@@ -846,32 +850,15 @@ function createEditorSection(sectionDefinition, record, index) {
   const section = element('section', 'record-section editor-section');
   section.id = `record-section-edit-${slug(sectionDefinition.title)}-${index}`;
   section.dataset.sectionTitle = sectionDefinition.title;
-  section.append(element('h3', 'record-section-title', sectionDefinition.title));
-  section.append(createEditorFields(sectionDefinition, record, `full-${index}`));
+  const header = element('div', 'record-section-header');
+  const heading = element('h3', 'record-section-title');
+  const chip = element('span', 'section-icon-chip');
+  chip.append(sectionIcon(sectionDefinition.title));
+  heading.append(chip, element('span', 'record-section-label', sectionDefinition.title));
+  header.append(heading);
+  section.append(header);
+  section.append(createInlineEditorFields(sectionDefinition, record, `full-${index}`));
   return section;
-}
-
-function createEditorFields(sectionDefinition, record, idPrefix = slug(sectionDefinition.title)) {
-  const grid = element('div', 'editor-grid');
-  for (const fieldDefinition of sectionDefinition.fields) {
-    grid.append(createEditorField(fieldDefinition, record, idPrefix));
-  }
-  return grid;
-}
-
-function createEditorField(fieldDefinition, record, idPrefix) {
-  if (isRelationshipField(fieldDefinition)) {
-    return createRelationshipField(fieldDefinition, record);
-  }
-
-  const wrapper = element('div', `editor-field editor-field-${fieldDefinition.type}`);
-  if (['textarea', 'text-list'].includes(fieldDefinition.type)) wrapper.classList.add('editor-field-wide');
-  const inputId = `editor-${idPrefix}-${slug(fieldDefinition.path)}`;
-  const label = element('label', 'editor-label', fieldDefinition.label);
-  label.htmlFor = inputId;
-  wrapper.append(label);
-  appendEditorControl(wrapper, fieldDefinition, record, inputId);
-  return wrapper;
 }
 
 function createInlineEditorFields(sectionDefinition, record, idPrefix) {
@@ -1381,7 +1368,12 @@ function createRecordSection(
   const body = element('div', 'record-section-body');
   body.id = `${section.id}-body`;
   const list = element('dl', 'field-list');
-  for (const field of fields) list.append(createFieldRow(field, readPath(source, field.path)));
+  // Photos are hidden from the UI for now; the image column stays in the schema
+  // and database so it can return under the Overview section later.
+  for (const field of fields) {
+    if (field.type === 'image') continue;
+    list.append(createFieldRow(field, readPath(source, field.path)));
+  }
   body.append(list);
   section.append(body);
   return section;
@@ -1396,7 +1388,10 @@ function createRecordSectionHeader(
   { actionLabel = 'Edit', count = null } = {}
 ) {
   const header = element('div', 'record-section-header');
-  const heading = element('h3', 'record-section-title', title);
+  const heading = element('h3', 'record-section-title');
+  const chip = element('span', 'section-icon-chip');
+  chip.append(sectionIcon(title));
+  heading.append(chip, element('span', 'record-section-label', title));
   if (count != null) heading.append(element('span', 'section-count', String(count)));
   header.append(heading);
   if (!editorSectionDefinition || !getWorkspace().capabilities.inventoryWrite) return header;
@@ -1450,11 +1445,12 @@ function createCustomFieldsSection(category, record, editorSectionDefinition = n
   ));
   const body = element('div', 'record-section-body');
   body.id = `${section.id}-body`;
-  if (fields.length === 0) {
+  const visibleFields = fields.filter((field) => field.type !== 'image');
+  if (visibleFields.length === 0) {
     body.append(element('p', 'section-empty', 'No custom fields are defined.'));
   } else {
     const list = element('dl', 'field-list');
-    for (const field of fields) list.append(createFieldRow(field, values[field.path]));
+    for (const field of visibleFields) list.append(createFieldRow(field, values[field.path]));
     body.append(list);
   }
   section.append(body);
@@ -1560,54 +1556,39 @@ function createRelationshipSection(
     const fullRecord = getRecord(targetCategory, id);
     const schema = getCategorySchema(targetCategory);
     const name = displayText(readPath(related, schema.namePath), `${schema.singular} ${id}`);
-    const entry = element('article', 'related-entry');
-    entry.append(element('p', 'related-kind', schema.singular));
-    const button = element('button', 'related-record', name);
-    button.type = 'button';
-    button.disabled = !fullRecord;
-    if (fullRecord) button.addEventListener('click', () => showRecord(targetCategory, id));
-    entry.append(button);
 
-    const metadata = relationshipMetadata(targetCategory, related);
-    if (metadata.length) {
-      const list = element('dl', 'related-summary');
-      for (const [label, value, type] of metadata) {
-        if (!hasValue(value)) continue;
-        const item = element('div', `related-summary-item related-summary-${type}`);
-        item.append(element('dt', 'related-summary-label', label));
-        const detail = element('dd', 'related-summary-value');
-        renderFieldValue(detail, value, type);
-        item.append(detail);
-        list.append(item);
-      }
-      if (list.childElementCount) entry.append(list);
-    }
-    collection.append(entry);
+    const tile = element('button', 'related-tile');
+    tile.type = 'button';
+    tile.disabled = !fullRecord;
+    if (fullRecord) tile.addEventListener('click', () => showRecord(targetCategory, id));
+
+    const info = element('span', 'related-tile-info');
+    info.append(element('span', 'related-tile-name', name));
+    const status = readPath(fullRecord ?? related, schema.statusPath);
+    if (hasValue(status)) info.append(createStatusBadge(status));
+    tile.append(createThumbPlaceholder(), info);
+    collection.append(tile);
   }
   body.append(collection);
   section.append(body);
   return section;
 }
 
-function relationshipMetadata(category, record) {
-  if (category === 'consumable') {
-    return [
-      ['Status', record.status, 'status'],
-      ['Quantity on hand', record.quantity_on_hand, 'number'],
-      ['Unit of measure', record.unit_of_measure, 'text'],
-      ['Relationship notes', record.notes, 'longtext'],
-    ];
-  }
-  if (category === 'accessory') {
-    return [
-      ['Asset tag', record.asset_tag, 'id'],
-      ['Status', record.status, 'status'],
-    ];
-  }
-  return [
-    ['Asset tag', record.asset_tag, 'id'],
-    ['Relationship notes', record.notes, 'longtext'],
-  ];
+// Image placeholder for linked tiles until per-item photos exist; the square
+// keeps card height fixed now so the layout won't reflow when photos arrive.
+function createThumbPlaceholder() {
+  const thumb = element('span', 'related-thumb');
+  thumb.setAttribute('aria-hidden', 'true');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.5');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.innerHTML = '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>';
+  thumb.append(svg);
+  return thumb;
 }
 
 function createSectionNavigation(sections) {
@@ -1618,7 +1599,9 @@ function createSectionNavigation(sections) {
 
   for (const section of sections) {
     const item = document.createElement('li');
-    const link = element('a', null, section.dataset.sectionTitle);
+    const link = element('a', null);
+    link.append(sectionIcon(section.dataset.sectionTitle));
+    link.append(element('span', 'record-index-text', section.dataset.sectionTitle));
     link.href = `#${section.id}`;
     link.addEventListener('click', (event) => {
       event.preventDefault();

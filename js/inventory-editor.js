@@ -9,7 +9,7 @@ const field = (label, path, type = 'text', options = {}) => Object.freeze({
 
 const equipmentSections = [
   {
-    title: 'Identification',
+    title: 'Overview',
     fields: [
       field('Equipment name', 'equipment_name', 'text', { required: true, maxLength: 250 }),
       field('Asset tag', 'asset_tag'),
@@ -22,7 +22,7 @@ const equipmentSections = [
     ],
   },
   {
-    title: 'Location and ownership',
+    title: 'Location & owner',
     fields: [
       field('Current physical location', 'current_physical_location'),
       field('Department or college owner', 'department_college_owner'),
@@ -33,7 +33,7 @@ const equipmentSections = [
     ],
   },
   {
-    title: 'Physical and environmental requirements',
+    title: 'Specs & environment',
     fields: [
       field('Physical dimensions', 'physical_dimensions'),
       field('Specialized tables or benches', 'specialized_tables_benches'),
@@ -51,7 +51,7 @@ const equipmentSections = [
     ],
   },
   {
-    title: 'Installation and training',
+    title: 'Installation',
     fields: [
       field('Installation type', 'installation_type'),
       field('Installation status', 'installation_status'),
@@ -89,7 +89,7 @@ const equipmentSections = [
     ],
   },
   {
-    title: 'Compliance and safety',
+    title: 'Compliance',
     fields: [
       field('Required regulatory body', 'compliance.required_regulatory_body'),
       field('Safety inspection', 'compliance.safety_inspection_date', 'date'),
@@ -118,7 +118,7 @@ const equipmentSections = [
 
 const accessorySections = [
   {
-    title: 'Identification',
+    title: 'Overview',
     fields: [
       field('Accessory name', 'accessory_name', 'text', { required: true, maxLength: 250 }),
       field('Asset tag', 'asset_tag'),
@@ -131,7 +131,7 @@ const accessorySections = [
     ],
   },
   {
-    title: 'Equipment and ownership',
+    title: 'Equipment & owner',
     fields: [
       field('Linked equipment', 'equipment_id', 'equipment'),
       field('Current physical location', 'current_physical_location'),
@@ -144,7 +144,7 @@ const accessorySections = [
     ],
   },
   {
-    title: 'Inventory and cost',
+    title: 'Stock & cost',
     fields: [
       field('Quantity on hand', 'quantity_on_hand', 'number', { step: '0.01' }),
       field('Unit of measure', 'unit_of_measure'),
@@ -161,7 +161,7 @@ const accessorySections = [
     ],
   },
   {
-    title: 'Links and notes',
+    title: 'Links & notes',
     fields: [
       field('Item URL', 'item_link_url', 'url'),
       field('Remarks or notes', 'remarks_notes', 'textarea'),
@@ -171,7 +171,7 @@ const accessorySections = [
 
 const consumableSections = [
   {
-    title: 'Identification',
+    title: 'Overview',
     fields: [
       field('Name', 'name', 'text', { required: true, maxLength: 250 }),
       field('Type', 'consumable_type'),
@@ -181,7 +181,7 @@ const consumableSections = [
     ],
   },
   {
-    title: 'Inventory and location',
+    title: 'Stock & location',
     fields: [
       field('Equipment asset ID', 'equipment_asset_id'),
       field('Team', 'team'),
@@ -400,7 +400,7 @@ function coerceFieldValue(fieldDefinition, rawValue) {
   if (fieldDefinition.type === 'number') {
     const number = Number(value);
     if (!Number.isFinite(number)) throw new Error(`${fieldDefinition.label} must be a number.`);
-    // Every number field here is a quantity, cost, or price — negatives are nonsensical.
+    // Every number field here is a quantity, cost, or price, so negatives are invalid.
     // A future field that genuinely allows negatives can opt out with min: null.
     const minimum = fieldDefinition.min === undefined ? 0 : fieldDefinition.min;
     if (minimum != null && number < minimum) {

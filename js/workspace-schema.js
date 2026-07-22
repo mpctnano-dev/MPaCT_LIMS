@@ -5,7 +5,7 @@ const column = (label, path, type = 'text', primary = false) => (
 
 const equipmentSections = [
   {
-    title: 'Identification',
+    title: 'Overview',
     fields: [
       field('Equipment photo', 'equipment_photo', 'image'),
       field('Asset tag', 'asset_tag', 'id'),
@@ -19,7 +19,7 @@ const equipmentSections = [
     ],
   },
   {
-    title: 'Location and ownership',
+    title: 'Location & owner',
     fields: [
       field('Current physical location', 'current_physical_location'),
       field('Department or college owner', 'department_college_owner'),
@@ -30,7 +30,7 @@ const equipmentSections = [
     ],
   },
   {
-    title: 'Physical and environmental requirements',
+    title: 'Specs & environment',
     fields: [
       field('Physical dimensions', 'physical_dimensions'),
       field('Specialized tables or benches', 'specialized_tables_benches'),
@@ -46,7 +46,7 @@ const equipmentSections = [
     ],
   },
   {
-    title: 'Installation and training',
+    title: 'Installation',
     fields: [
       field('Installation type', 'installation_type'),
       field('Installation status', 'installation_status'),
@@ -83,7 +83,7 @@ const equipmentSections = [
     ],
   },
   {
-    title: 'Compliance and safety',
+    title: 'Compliance',
     fields: [
       field('Required regulatory body', 'compliance.required_regulatory_body'),
       field('Safety inspection', 'compliance.safety_inspection_date', 'date'),
@@ -104,7 +104,7 @@ const equipmentSections = [
 
 const accessorySections = [
   {
-    title: 'Identification',
+    title: 'Overview',
     fields: [
       field('Accessory photo', 'accessory_photo', 'image'),
       field('Accessory name', 'accessory_name'),
@@ -118,7 +118,7 @@ const accessorySections = [
     ],
   },
   {
-    title: 'Equipment and ownership',
+    title: 'Equipment & owner',
     fields: [
       field('Linked equipment', 'equipment_name'),
       field('Current physical location', 'current_physical_location'),
@@ -131,7 +131,7 @@ const accessorySections = [
     ],
   },
   {
-    title: 'Inventory and cost',
+    title: 'Stock & cost',
     fields: [
       field('Quantity on hand', 'quantity_on_hand', 'number'),
       field('Unit of measure', 'unit_of_measure'),
@@ -142,7 +142,7 @@ const accessorySections = [
     ],
   },
   {
-    title: 'Links and notes',
+    title: 'Links & notes',
     fields: [
       field('Item link', 'item_link_url', 'url'),
       field('Remarks or notes', 'remarks_notes', 'longtext'),
@@ -159,7 +159,7 @@ const accessorySections = [
 
 const consumableSections = [
   {
-    title: 'Identification',
+    title: 'Overview',
     fields: [
       field('Consumable photo', 'consumable_photo', 'image'),
       field('Name', 'name'),
@@ -170,7 +170,7 @@ const consumableSections = [
     ],
   },
   {
-    title: 'Inventory and location',
+    title: 'Stock & location',
     fields: [
       field('Equipment asset ID', 'equipment_asset_id', 'id'),
       field('Team', 'team'),
@@ -219,6 +219,12 @@ export const CATEGORY_SCHEMAS = Object.freeze({
     statusPath: 'status',
     photoPath: 'equipment_photo',
     locationPath: 'current_physical_location',
+    keyFacts: [
+      field('Asset tag', 'asset_tag', 'id'),
+      field('Type', 'equipment_type'),
+      field('Location', 'current_physical_location'),
+      field('Owner', 'current_owner_name'),
+    ],
     columns: [
       column('Equipment', 'equipment_name', 'text', true),
       column('Asset tag', 'asset_tag', 'id'),
@@ -237,6 +243,12 @@ export const CATEGORY_SCHEMAS = Object.freeze({
     statusPath: 'status',
     photoPath: 'accessory_photo',
     locationPath: 'current_physical_location',
+    keyFacts: [
+      field('Asset tag', 'asset_tag', 'id'),
+      field('Equipment', 'equipment_name'),
+      field('Location', 'current_physical_location'),
+      field('Quantity', 'quantity_on_hand', 'number'),
+    ],
     columns: [
       column('Accessory', 'accessory_name', 'text', true),
       column('Asset tag', 'asset_tag', 'id'),
@@ -255,6 +267,12 @@ export const CATEGORY_SCHEMAS = Object.freeze({
     statusPath: 'status',
     photoPath: 'consumable_photo',
     locationPath: 'storage_location',
+    keyFacts: [
+      field('Type', 'consumable_type'),
+      field('Quantity', 'quantity_on_hand', 'number'),
+      field('Storage', 'storage_location'),
+      field('Expiry', 'expiry_date', 'date'),
+    ],
     columns: [
       column('Consumable', 'name', 'text', true),
       column('Type', 'consumable_type'),

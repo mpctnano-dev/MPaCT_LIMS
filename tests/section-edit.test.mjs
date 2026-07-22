@@ -31,7 +31,7 @@ test('section edit builds a patch for that section only', () => {
     current_physical_location: 'Room 120',
   };
   const sections = getEditorSections('equipment', workspace, record);
-  const identification = sections.find((section) => section.title === 'Identification');
+  const identification = sections.find((section) => section.title === 'Overview');
   const values = valuesFor(identification, record);
   values.status = 'Out of service';
 
@@ -44,7 +44,7 @@ test('section edit builds a patch for that section only', () => {
 test('unchanged section edit builds an empty patch', () => {
   const record = { name: 'Probe', status: 'Available' };
   const sections = getEditorSections('consumable', workspace, record);
-  const identification = sections.find((section) => section.title === 'Identification');
+  const identification = sections.find((section) => section.title === 'Overview');
 
   assert.deepEqual(
     buildInventoryPatch('consumable', record, [identification], valuesFor(identification, record)),
@@ -59,7 +59,7 @@ test('section edit ignores values from another section', () => {
     current_physical_location: 'Room 120',
   };
   const sections = getEditorSections('accessory', workspace, record);
-  const identification = sections.find((section) => section.title === 'Identification');
+  const identification = sections.find((section) => section.title === 'Overview');
   const values = valuesFor(identification, record);
   values.current_physical_location = 'Room 140';
 

@@ -173,9 +173,13 @@
   <dialog id="record-dialog" class="record-dialog" aria-labelledby="record-title">
     <div class="record-shell">
       <header class="record-toolbar">
-        <button id="record-back" class="record-back" type="button" hidden>Back</button>
+        <button id="record-back" class="record-back" type="button" aria-label="Back">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </button>
         <p id="record-context">Inventory details</p>
-        <button id="record-close" class="record-close" type="button" aria-label="Close details">Close</button>
+        <button id="record-close" class="record-close" type="button" aria-label="Close details">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </header>
       <div id="record-content" class="record-content"></div>
     </div>
