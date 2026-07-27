@@ -5,7 +5,7 @@ import { recordId, validateWorkspace } from '../js/workspace-contract.js';
 
 function workspacePayload(overrides = {}) {
   return {
-    contract_version: 1,
+    contract_version: 2,
     profile: { id: 'user-1', role: 'admin' },
     capabilities: {
       inventory_write: true,
@@ -16,6 +16,7 @@ function workspacePayload(overrides = {}) {
     equipment: [{ equipment_id: 1, equipment_name: 'Microscope' }],
     accessories: [{ accessory_id: 2, accessory_name: 'Stage' }],
     consumables: [{ consumable_id: 3, name: 'Probe' }],
+    service_types: [{ service_type_code: 'repair', label: 'Repair', is_active: true }],
     staff: [],
     vendors: [],
     ...overrides,
@@ -25,7 +26,7 @@ function workspacePayload(overrides = {}) {
 test('normalizes a valid workspace response', () => {
   const workspace = validateWorkspace(workspacePayload());
 
-  assert.equal(workspace.contractVersion, 1);
+  assert.equal(workspace.contractVersion, 2);
   assert.deepEqual(workspace.profile, {
     id: 'user-1',
     email: '',
@@ -74,7 +75,7 @@ test('normalizes extended profile fields from the workspace payload', () => {
 
 test('rejects an unsupported contract version', () => {
   assert.throws(
-    () => validateWorkspace(workspacePayload({ contract_version: 2 })),
+    () => validateWorkspace(workspacePayload({ contract_version: 3 })),
     /contract is not supported/
   );
 });

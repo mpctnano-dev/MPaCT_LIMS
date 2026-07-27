@@ -205,6 +205,73 @@ export async function archiveInventoryRecord(category, id, expectedUpdatedAt) {
   return data;
 }
 
+export async function loadEquipmentServiceHistory(equipmentId, cursor = null) {
+  if (!equipmentId) throw new Error('The service history request is invalid.');
+
+  const { data, error } = await supabase
+    .rpc('get_equipment_service_history_v1', {
+      p_equipment_id: equipmentId,
+      p_before_date: cursor?.before_date ?? null,
+      p_before_id: cursor?.before_id ?? null,
+    })
+    .abortSignal(AbortSignal.timeout(INVENTORY_MUTATION_TIMEOUT_MS));
+  if (error) throw publicDatabaseError('Unable to load service history', error);
+
+  applyServiceSummary(equipmentId, data?.service_summary);
+  return data;
+}
+
+export async function saveEquipmentServiceRecord(equipmentId, {
+  serviceLogId = null,
+  expectedUpdatedAt = null,
+  clientRequestId,
+  patch,
+}) {
+  if (!equipmentId || !clientRequestId || patch == null || typeof patch !== 'object' || Array.isArray(patch)) {
+    throw new Error('The service record save request is invalid.');
+  }
+
+  const data = await executeInventoryMutation(
+    supabase.rpc('save_equipment_service_record_v1', {
+      p_equipment_id: equipmentId,
+      p_service_log_id: serviceLogId,
+      p_expected_updated_at: expectedUpdatedAt,
+      p_client_request_id: clientRequestId,
+      p_patch: patch,
+    }),
+    'Unable to save this service record',
+    { draftPreserved: true }
+  );
+
+  applyServiceSummary(equipmentId, data?.service_summary);
+  return data;
+}
+
+export async function voidEquipmentServiceRecord(serviceLogId, expectedUpdatedAt, reason) {
+  if (!serviceLogId || !expectedUpdatedAt) throw new Error('The void request is invalid.');
+
+  const data = await executeInventoryMutation(
+    supabase.rpc('void_equipment_service_record_v1', {
+      p_service_log_id: serviceLogId,
+      p_expected_updated_at: expectedUpdatedAt,
+      p_reason: reason,
+    }),
+    'Unable to void this service record'
+  );
+
+  applyServiceSummary(data?.service_record?.equipment_id, data?.service_summary);
+  return data;
+}
+
+// The equipment record view carries the same rollup, so the cached copy has to
+// move with every service write or the maintenance section keeps reporting the
+// count and last service date from before the change.
+function applyServiceSummary(equipmentId, summary) {
+  if (!equipmentId || summary == null || typeof summary !== 'object') return;
+  const record = getRecord('equipment', equipmentId);
+  if (record) record.service_summary = summary;
+}
+
 export function getTheme() {
   return localStorage.getItem(THEME_KEY);
 }
@@ -398,7 +465,11 @@ function inventoryMutationError(action, error, { draftPreserved = false } = {}) 
       '23505': 'One of the selected accessories is assigned to different equipment.',
       '55000': 'This item is already archived and cannot be changed.',
     };
-    message = messages[error?.code] ?? `${action}. Check the values and try again.`;
+    // 22023 is only raised by our own write functions, and the text they raise
+    // names the rule that was broken. Anything else gets the generic message.
+    message = error?.code === '22023' && typeof error.message === 'string' && error.message.trim()
+      ? error.message
+      : messages[error?.code] ?? `${action}. Check the values and try again.`;
   }
   const mutationError = new Error(message);
   mutationError.name = 'InventoryMutationError';

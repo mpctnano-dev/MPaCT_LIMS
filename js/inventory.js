@@ -1,6 +1,18 @@
 import { initTheme, toggleTheme } from './theme.js';
 import { sectionIcon } from './record-icons.js';
 import {
+  createFieldRow,
+  createStatusBadge,
+  displayText,
+  element,
+  hasValue,
+  humanize,
+  inferredType,
+  renderFieldValue,
+  slug,
+} from './record-fields.js';
+import { attachServiceHistory } from './service-history.js';
+import {
   archiveInventoryRecord,
   getRecord,
   getRecords,
@@ -28,24 +40,12 @@ import {
 import {
   CATEGORY_ORDER,
   DOCUMENT_FIELDS,
-  SERVICE_LOG_FIELDS,
+  MAINTENANCE_SECTION_TITLE,
   getCategorySchema,
   readPath,
   filterRecords,
   distinctValues,
 } from './workspace-schema.js';
-
-const currencyFormatter = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
-const timestampFormatter = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
 
 const customTypeMap = Object.freeze({
   boolean: 'boolean',
@@ -573,7 +573,7 @@ function createRecordCard(category, record, schema) {
     const field = element('div', 'inventory-card-field');
     field.append(element('dt', 'inventory-card-label', column.label));
     const value = element('dd', 'inventory-card-value');
-    renderFieldValue(value, readPath(record, column.path), column.type, { compact: true });
+    renderFieldValue(value, readPath(record, column.path), column.type);
     field.append(value);
     fields.append(field);
   }
@@ -658,6 +658,10 @@ function renderRecord(category, record) {
   ));
 
   if (category === 'equipment') {
+    attachServiceHistory(
+      sectionNodes.find((node) => node.dataset.sectionTitle === MAINTENANCE_SECTION_TITLE),
+      record
+    );
     sectionNodes.push(createCollectionSection(
       'Documents',
       record.documents,
@@ -670,13 +674,6 @@ function renderRecord(category, record) {
         record,
         actionLabel: 'Add or edit',
       }
-    ));
-    sectionNodes.push(createCollectionSection(
-      'Service history',
-      record.service_logs,
-      SERVICE_LOG_FIELDS,
-      'work_order_id',
-      'No service history has been added.'
     ));
     sectionNodes.push(createRelationshipSection(
       'Linked consumables',
@@ -1407,15 +1404,6 @@ function createRecordSectionHeader(
   return header;
 }
 
-function createFieldRow(field, value) {
-  const row = element('div', 'field-row');
-  row.append(element('dt', 'field-label', field.label));
-  const detail = element('dd', `field-value field-${field.type}`);
-  renderFieldValue(detail, value, field.type);
-  row.append(detail);
-  return row;
-}
-
 function createCustomFieldsSection(category, record, editorSectionDefinition = null) {
   const workspace = getWorkspace();
   const definitions = workspace.fieldDefinitions
@@ -1665,145 +1653,6 @@ function updateRecordIndexHighlight() {
   }
 }
 
-function renderFieldValue(container, value, type, { compact = false } = {}) {
-  if (!hasValue(value)) {
-    container.append(element('span', 'unrecorded', 'Not provided'));
-    return;
-  }
-
-  if (type === 'status') {
-    container.append(createStatusBadge(value));
-    return;
-  }
-
-  if (type === 'boolean') {
-    container.textContent = value === true ? 'Yes' : 'No';
-    return;
-  }
-
-  if (type === 'currency') {
-    const number = Number(value);
-    container.textContent = Number.isFinite(number) ? currencyFormatter.format(number) : String(value);
-    return;
-  }
-
-  if (type === 'timestamp') {
-    const date = new Date(value);
-    container.textContent = Number.isNaN(date.valueOf()) ? String(value) : timestampFormatter.format(date);
-    return;
-  }
-
-  if (type === 'json') {
-    container.textContent = Array.isArray(value) ? value.join(', ') : JSON.stringify(value);
-    return;
-  }
-
-  if (type === 'url') {
-    const url = safeExternalUrl(value);
-    if (url) container.append(externalLink(url, String(value)));
-    else container.textContent = String(value);
-    return;
-  }
-
-  if (type === 'image') {
-    const imageUrl = safeImageUrl(value);
-    if (!imageUrl) {
-      container.textContent = String(value);
-      return;
-    }
-    const image = document.createElement('img');
-    image.className = 'field-image';
-    image.src = imageUrl;
-    image.alt = '';
-    image.loading = 'lazy';
-    container.append(image);
-    if (imageUrl.startsWith('http')) container.append(externalLink(imageUrl, 'Open original'));
-    return;
-  }
-
-  if (type === 'email') {
-    const link = element('a', 'field-link', String(value));
-    link.href = `mailto:${String(value).replace(/[\r\n]/g, '')}`;
-    container.append(link);
-    return;
-  }
-
-  container.textContent = String(value);
-}
-
-function createStatusBadge(status) {
-  const badge = element('span', 'status-badge', String(status));
-  badge.dataset.tone = statusTone(status);
-  return badge;
-}
-
-function statusTone(status) {
-  const normalized = String(status).toLocaleLowerCase();
-  if (normalized.includes('operational') || normalized.includes('available')) return 'positive';
-  if (normalized.includes('in use')) return 'active';
-  if (normalized.includes('ordered') || normalized.includes('procurement')) return 'pending';
-  if (normalized.includes('low') || normalized.includes('out') || normalized.includes('stored')) return 'attention';
-  return 'neutral';
-}
-
-function safeExternalUrl(value) {
-  if (typeof value !== 'string' || !value.trim()) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
-function safeImageUrl(value) {
-  if (typeof value !== 'string' || !value.trim()) return null;
-  const source = value.trim();
-  if (source.startsWith('assets/') || source.startsWith('./assets/')) return source;
-  const external = safeExternalUrl(source);
-  return external?.startsWith('https://') ? external : null;
-}
-
-function externalLink(url, label) {
-  const link = element('a', 'field-link', label);
-  link.href = url;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  return link;
-}
-
-function displayText(value, fallback = 'Unnamed record') {
-  return hasValue(value) ? String(value) : fallback;
-}
-
-function hasValue(value) {
-  return value !== null && value !== undefined && value !== '';
-}
-
-function inferredType(value) {
-  if (typeof value === 'boolean') return 'boolean';
-  if (typeof value === 'number') return 'number';
-  if (value != null && typeof value === 'object') return 'json';
-  return 'text';
-}
-
-function humanize(value) {
-  return String(value)
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[_-]+/g, ' ')
-    .replace(/^./, (letter) => letter.toUpperCase());
-}
-
-function slug(value) {
-  return String(value).toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-}
-
-function element(tagName, className, text) {
-  const node = document.createElement(tagName);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function syncAccountIdentity() {
   const profile = getWorkspace()?.profile;

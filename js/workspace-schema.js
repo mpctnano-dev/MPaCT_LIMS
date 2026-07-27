@@ -1,3 +1,8 @@
+// The read view, the editor, and the service history all key off this one
+// title so they resolve to the same section instead of matching on a literal
+// that only one of them would get renamed with.
+export const MAINTENANCE_SECTION_TITLE = 'Maintenance & service';
+
 const field = (label, path, type = 'text') => Object.freeze({ label, path, type });
 const column = (label, path, type = 'text', primary = false) => (
   Object.freeze({ label, path, type, primary })
@@ -72,13 +77,16 @@ const equipmentSections = [
     ],
   },
   {
-    title: 'Maintenance',
+    title: MAINTENANCE_SECTION_TITLE,
     fields: [
       field('PM schedule frequency', 'maintenance.pm_schedule_frequency'),
+      field('Last PM completed', 'maintenance.last_pm_completed_date', 'date'),
       field('Next PM due', 'maintenance.next_pm_due_date', 'date'),
       field('Last calibration', 'maintenance.last_calibration_date', 'date'),
       field('Next calibration due', 'maintenance.next_calibration_due_date', 'date'),
       field('Additional notes', 'maintenance.additional_notes', 'longtext'),
+      field('Last service performed', 'service_summary.last_service_date', 'date'),
+      field('Last service type', 'service_summary.last_service_type_label'),
       field('Maintenance information updated', 'maintenance.updated_at', 'timestamp'),
     ],
   },
@@ -293,17 +301,18 @@ export const DOCUMENT_FIELDS = Object.freeze([
   field('Last updated', 'updated_at', 'timestamp'),
 ]);
 
-export const SERVICE_LOG_FIELDS = Object.freeze([
-  field('Service log ID', 'service_log_id', 'id'),
-  field('Work order ID', 'work_order_id', 'id'),
+export const SERVICE_RECORD_FIELDS = Object.freeze([
   field('Service date', 'date_service_performed', 'date'),
-  field('Service type', 'type_of_service'),
+  field('Service type', 'service_type_label'),
+  field('Work order ID', 'work_order_id', 'id'),
   field('Vendor', 'vendor_name'),
-  field('Downtime period', 'downtime_period'),
+  field('Performed by', 'performed_by_staff_name'),
+  field('Downtime', 'downtime_minutes', 'duration'),
   field('Cost of service', 'cost_of_service', 'currency'),
   field('Parts used or replaced', 'parts_used_replaced', 'longtext'),
   field('Resolution notes', 'notes_brief_resolution', 'longtext'),
   field('Full service report', 'link_to_full_service_report', 'url'),
+  field('Recorded by', 'created_by_name'),
   field('Last updated', 'updated_at', 'timestamp'),
 ]);
 

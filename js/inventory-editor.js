@@ -1,4 +1,4 @@
-import { readPath } from './workspace-schema.js';
+import { MAINTENANCE_SECTION_TITLE, readPath } from './workspace-schema.js';
 
 const field = (label, path, type = 'text', options = {}) => Object.freeze({
   label,
@@ -79,9 +79,10 @@ const equipmentSections = [
     ],
   },
   {
-    title: 'Maintenance',
+    title: MAINTENANCE_SECTION_TITLE,
     fields: [
       field('PM schedule frequency', 'maintenance.pm_schedule_frequency'),
+      field('Last PM completed', 'maintenance.last_pm_completed_date', 'date'),
       field('Next PM due', 'maintenance.next_pm_due_date', 'date'),
       field('Last calibration', 'maintenance.last_calibration_date', 'date'),
       field('Next calibration due', 'maintenance.next_calibration_due_date', 'date'),
@@ -307,6 +308,108 @@ export function buildInventoryPatch(category, record, sections, rawValues, { cre
   }
 
   return patch;
+}
+
+// Service records are written through their own database function rather than
+// the inventory patch, so they carry their own field list instead of joining
+// the section definitions above.
+export const SERVICE_RECORD_EDITOR_FIELDS = Object.freeze([
+  field('Service date', 'date_service_performed', 'date', { required: true }),
+  field('Service type', 'service_type_code', 'service-type', { required: true }),
+  field('Work order ID', 'work_order_id', 'text', { maxLength: 100 }),
+  field('Vendor', 'vendor_id', 'vendor'),
+  field('Performed by', 'performed_by_staff_id', 'staff'),
+  field('Downtime', 'downtime_minutes', 'downtime'),
+  field('Cost of service', 'cost_of_service', 'number'),
+  field('Parts used or replaced', 'parts_used_replaced', 'textarea', { maxLength: 2000 }),
+  field('Resolution notes', 'notes_brief_resolution', 'textarea', { maxLength: 4000 }),
+  field('Full service report', 'link_to_full_service_report', 'url', { maxLength: 2048 }),
+]);
+
+export const DOWNTIME_UNITS = Object.freeze([
+  { label: 'Minutes', minutes: 1 },
+  { label: 'Hours', minutes: 60 },
+  { label: 'Days', minutes: 1440 },
+]);
+
+export function buildServiceRecordPatch(rawValues, serviceRecord = null) {
+  const patch = {};
+  for (const fieldDefinition of SERVICE_RECORD_EDITOR_FIELDS) {
+    const nextValue = coerceServiceValue(fieldDefinition, rawValues[fieldDefinition.path]);
+    if (!serviceRecord) {
+      if (nextValue != null) patch[fieldDefinition.path] = nextValue;
+      continue;
+    }
+    const currentValue = normalizeServiceValue(fieldDefinition, serviceRecord[fieldDefinition.path]);
+    if (nextValue !== currentValue) patch[fieldDefinition.path] = nextValue;
+  }
+  return patch;
+}
+
+// Downtime is stored in minutes but entered as an amount plus a unit, so the
+// form picks the largest unit the stored value divides into evenly.
+export function splitDowntime(minutes) {
+  const total = Number(minutes);
+  if (minutes == null || minutes === '' || !Number.isInteger(total) || total < 0) {
+    return { amount: null, unitMinutes: 1 };
+  }
+  const unit = [...DOWNTIME_UNITS]
+    .reverse()
+    .find((candidate) => total !== 0 && total % candidate.minutes === 0) ?? DOWNTIME_UNITS[0];
+  return { amount: total / unit.minutes, unitMinutes: unit.minutes };
+}
+
+export function combineDowntime(rawAmount, rawUnit) {
+  const amount = String(rawAmount ?? '').trim();
+  if (amount === '') return '';
+  const minutes = Number(amount) * Number(rawUnit);
+  if (!Number.isFinite(minutes) || minutes < 0) throw new Error('Downtime must be zero or greater.');
+  if (!Number.isInteger(minutes)) throw new Error('Downtime must come out to a whole number of minutes.');
+  return minutes;
+}
+
+function coerceServiceValue(fieldDefinition, rawValue) {
+  const value = typeof rawValue === 'string' ? rawValue.trim() : rawValue;
+  if (value === '' || value == null) {
+    if (fieldDefinition.required) throw new Error(`${fieldDefinition.label} is required.`);
+    return null;
+  }
+
+  if (fieldDefinition.type === 'downtime') {
+    return Number(value);
+  }
+  if (fieldDefinition.type === 'number') {
+    const number = Number(value);
+    if (!Number.isFinite(number)) throw new Error(`${fieldDefinition.label} must be a number.`);
+    if (number < 0) throw new Error(`${fieldDefinition.label} must be 0 or greater.`);
+    return number;
+  }
+  if (['vendor', 'staff'].includes(fieldDefinition.type)) {
+    const number = Number(value);
+    if (!Number.isSafeInteger(number) || number <= 0) throw new Error(`${fieldDefinition.label} selection is invalid.`);
+    return number;
+  }
+  if (fieldDefinition.type === 'url') {
+    // The database rejects anything but https for report links, so the form has
+    // to hold the same line rather than let the save round-trip and fail.
+    let url;
+    try {
+      url = new URL(String(value));
+    } catch {
+      throw new Error(`${fieldDefinition.label} must be an https URL.`);
+    }
+    if (url.protocol !== 'https:') throw new Error(`${fieldDefinition.label} must be an https URL.`);
+  }
+  if (fieldDefinition.maxLength && String(value).length > fieldDefinition.maxLength) {
+    throw new Error(`${fieldDefinition.label} must be ${fieldDefinition.maxLength} characters or fewer.`);
+  }
+  return String(value);
+}
+
+function normalizeServiceValue(fieldDefinition, value) {
+  if (value == null || value === '') return null;
+  if (['downtime', 'number', 'vendor', 'staff'].includes(fieldDefinition.type)) return Number(value);
+  return String(value);
 }
 
 function configureField(definition, category, workspace, record) {

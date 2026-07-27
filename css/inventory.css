@@ -2244,6 +2244,44 @@ input {
   letter-spacing: -0.01em;
 }
 
+.collection-entry-actions {
+  display: flex;
+  gap: 9px;
+  margin-top: 16px;
+}
+
+/* The service records sit inside the maintenance section rather than in one of
+   their own, so this gap is what separates the two halves visually. */
+.service-history {
+  margin-top: 34px;
+}
+
+.service-history-header {
+  margin-bottom: 16px;
+}
+
+.service-history-header .record-section-title {
+  font-size: 0.95rem;
+}
+
+.service-history-more {
+  margin-top: 16px;
+}
+
+.downtime-input {
+  display: flex;
+  gap: 1px;
+}
+
+.downtime-input input {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.downtime-input select {
+  flex: 0 0 auto;
+}
+
 .related-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, 150px);

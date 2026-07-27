@@ -15,7 +15,7 @@ const PROFILE_AVAILABILITY = new Set(['free', 'busy', 'away']);
 
 export function validateWorkspace(payload) {
   assertObject(payload, 'workspace');
-  if (payload.contract_version !== 1) {
+  if (payload.contract_version !== 2) {
     throw new Error('The inventory data contract is not supported by this site version.');
   }
 
@@ -45,6 +45,7 @@ export function validateWorkspace(payload) {
     capabilities,
     fieldDefinitions: assertArray(payload.field_definitions, 'workspace field definitions'),
     records,
+    serviceTypes: assertArray(payload.service_types, 'workspace service types'),
     staff: assertArray(payload.staff, 'workspace staff'),
     vendors: assertArray(payload.vendors, 'workspace vendors'),
   };
