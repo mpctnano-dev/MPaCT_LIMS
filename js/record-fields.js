@@ -133,6 +133,7 @@ export function renderFieldValue(container, value, type) {
 
 export function createFieldRow(field, value) {
   const row = element('div', 'field-row');
+  row.dataset.fieldPath = field.path;
   row.append(element('dt', 'field-label', field.label));
   const detail = element('dd', `field-value field-${field.type}`);
   renderFieldValue(detail, value, field.type);

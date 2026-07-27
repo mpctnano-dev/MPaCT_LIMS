@@ -2268,9 +2268,72 @@ input {
   margin-top: 16px;
 }
 
+.service-entry {
+  padding: 0;
+}
+
+.service-entry-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.service-entry-summary:hover {
+  background: var(--color-surface);
+}
+
+.service-entry-date {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.service-entry-type {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Truncates rather than wraps: a long vendor name must not cost the row its
+   single-line height, which is the whole point of the collapsed view. */
+.service-entry-who {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.service-entry-chevron {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-right: 2px solid var(--color-text-muted);
+  border-bottom: 2px solid var(--color-text-muted);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 120ms ease;
+}
+
+.service-entry-summary[aria-expanded='true'] .service-entry-chevron {
+  transform: rotate(225deg) translateY(-2px);
+}
+
+.service-entry-detail {
+  padding: 2px 6px 18px;
+}
+
 .downtime-input {
   display: flex;
-  gap: 1px;
+  gap: 8px;
 }
 
 .downtime-input input {
@@ -2278,8 +2341,11 @@ input {
   flex: 1 1 auto;
 }
 
+/* The shared inline-field rule sizes every select to 100%, which here would be
+   the whole row and would leave the amount box a sliver. */
 .downtime-input select {
   flex: 0 0 auto;
+  width: auto;
 }
 
 .related-list {

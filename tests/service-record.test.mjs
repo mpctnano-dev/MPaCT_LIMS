@@ -134,3 +134,33 @@ test('edits send null when a field is cleared', () => {
   const patch = buildServiceRecordPatch(valuesFrom(storedRecord, { work_order_id: '' }), storedRecord);
   assert.deepEqual(patch, { work_order_id: null });
 });
+
+test('a service date below the floor is rejected', () => {
+  assert.throws(
+    () => buildServiceRecordPatch(valuesFrom(storedRecord, { date_service_performed: '1298-02-21' })),
+    /Service date must be on or after 1 January 1900/
+  );
+  assert.throws(
+    () => buildServiceRecordPatch(valuesFrom(storedRecord, { date_service_performed: '0112-02-21' })),
+    /Service date must be on or after 1 January 1900/
+  );
+});
+
+test('the floor date itself is accepted', () => {
+  const patch = buildServiceRecordPatch(valuesFrom(storedRecord, { date_service_performed: '1900-01-01' }));
+  assert.equal(patch.date_service_performed, '1900-01-01');
+});
+
+test('a future service date is rejected', () => {
+  const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('en-CA');
+  assert.throws(
+    () => buildServiceRecordPatch(valuesFrom(storedRecord, { date_service_performed: tomorrow })),
+    /Service date cannot be in the future/
+  );
+});
+
+test('today is accepted', () => {
+  const today = new Date().toLocaleDateString('en-CA');
+  const patch = buildServiceRecordPatch(valuesFrom(storedRecord, { date_service_performed: today }));
+  assert.equal(patch.date_service_performed, today);
+});

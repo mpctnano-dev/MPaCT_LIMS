@@ -326,6 +326,10 @@ export const SERVICE_RECORD_EDITOR_FIELDS = Object.freeze([
   field('Full service report', 'link_to_full_service_report', 'url', { maxLength: 2048 }),
 ]);
 
+// Matches the floor the database enforces, so a mistyped year is named as such
+// here instead of coming back as a rejected save.
+export const SERVICE_DATE_FLOOR = '1900-01-01';
+
 export const DOWNTIME_UNITS = Object.freeze([
   { label: 'Minutes', minutes: 1 },
   { label: 'Hours', minutes: 60 },
@@ -388,6 +392,15 @@ function coerceServiceValue(fieldDefinition, rawValue) {
     const number = Number(value);
     if (!Number.isSafeInteger(number) || number <= 0) throw new Error(`${fieldDefinition.label} selection is invalid.`);
     return number;
+  }
+  if (fieldDefinition.type === 'date') {
+    const date = String(value);
+    if (date < SERVICE_DATE_FLOOR) {
+      throw new Error(`${fieldDefinition.label} must be on or after 1 January 1900.`);
+    }
+    if (date > new Date().toLocaleDateString('en-CA')) {
+      throw new Error(`${fieldDefinition.label} cannot be in the future.`);
+    }
   }
   if (fieldDefinition.type === 'url') {
     // The database rejects anything but https for report links, so the form has

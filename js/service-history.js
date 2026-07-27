@@ -7,12 +7,13 @@ import {
 import { SERVICE_RECORD_FIELDS } from './workspace-schema.js';
 import {
   DOWNTIME_UNITS,
+  SERVICE_DATE_FLOOR,
   SERVICE_RECORD_EDITOR_FIELDS,
   buildServiceRecordPatch,
   combineDowntime,
   splitDowntime,
 } from './inventory-editor.js';
-import { createFieldRow, element, slug } from './record-fields.js';
+import { createFieldRow, element, renderFieldValue, slug } from './record-fields.js';
 
 const VOID_FIELDS = Object.freeze([
   { label: 'Voided by', path: 'voided_by_name', type: 'text' },
@@ -22,10 +23,19 @@ const VOID_FIELDS = Object.freeze([
 
 const VOID_REASON_MAX_LENGTH = 500;
 
+// The maintenance datasheet above the list shows this same rollup, but it was
+// drawn when the record opened. Without repainting these two cells it keeps
+// reporting the previous last service until the record is closed and reopened.
+const SUMMARY_CELLS = Object.freeze([
+  { path: 'service_summary.last_service_date', key: 'last_service_date', type: 'date' },
+  { path: 'service_summary.last_service_type_label', key: 'last_service_type_label', type: 'text' },
+]);
+
 export function attachServiceHistory(section, record) {
   if (!section || !record?.equipment_id) return;
 
   const history = {
+    section,
     equipmentId: record.equipment_id,
     records: [],
     cursor: null,
@@ -69,6 +79,7 @@ async function loadPage(history, cursor) {
     history.validCount = Number(page.service_summary?.valid_record_count ?? 0);
     history.status.textContent = '';
     renderEntries(history);
+    syncSummaryCells(history, page.service_summary);
   } catch (error) {
     history.entries.replaceChildren();
     history.status.textContent = error.message;
@@ -96,25 +107,62 @@ function renderEntries(history) {
   history.entries.replaceChildren(collection);
 }
 
+function syncSummaryCells(history, summary) {
+  for (const cell of SUMMARY_CELLS) {
+    const target = history.section.querySelector(`[data-field-path="${cell.path}"] .field-value`);
+    if (!target) continue;
+    target.textContent = '';
+    renderFieldValue(target, summary?.[cell.key], cell.type);
+  }
+}
+
+// A record carries a dozen fields, so a full history would run pages long if
+// every one were laid out. Each collapses to the line a reader scans by —
+// date, what was done, who did it — and opens on demand.
 function createEntry(history, serviceRecord, { canWrite, canVoid }) {
-  const entry = element('article', 'collection-entry');
+  const entry = element('article', 'collection-entry service-entry');
   entry.dataset.serviceLogId = String(serviceRecord.service_log_id);
 
-  const title = element('h5', 'collection-title', entryTitle(serviceRecord));
+  const detailId = `service-detail-${serviceRecord.service_log_id}`;
+  const summary = element('button', 'service-entry-summary');
+  summary.type = 'button';
+  summary.setAttribute('aria-expanded', 'false');
+  summary.setAttribute('aria-controls', detailId);
+  summary.append(
+    element('span', 'service-entry-date', serviceRecord.date_service_performed ?? '—'),
+    element('span', 'service-entry-type', serviceRecord.service_type_label ?? 'Service record')
+  );
+
+  const performedBy = serviceRecord.vendor_name ?? serviceRecord.performed_by_staff_name;
+  if (performedBy) summary.append(element('span', 'service-entry-who', performedBy));
+
   if (serviceRecord.is_voided) {
     const badge = element('span', 'status-badge', 'Voided');
     badge.dataset.tone = 'attention';
-    title.append(' ', badge);
+    summary.append(badge);
   }
-  entry.append(title);
+
+  const chevron = element('span', 'service-entry-chevron');
+  chevron.setAttribute('aria-hidden', 'true');
+  summary.append(chevron);
+
+  const detail = element('div', 'service-entry-detail');
+  detail.id = detailId;
+  detail.hidden = true;
+  summary.addEventListener('click', () => {
+    const open = summary.getAttribute('aria-expanded') === 'true';
+    summary.setAttribute('aria-expanded', String(!open));
+    detail.hidden = open;
+  });
 
   const list = element('dl', 'field-list compact');
   const fields = serviceRecord.is_voided
     ? [...SERVICE_RECORD_FIELDS, ...VOID_FIELDS]
     : SERVICE_RECORD_FIELDS;
   for (const field of fields) list.append(createFieldRow(field, serviceRecord[field.path]));
-  entry.append(list);
+  detail.append(list);
 
+  entry.append(summary, detail);
   if (serviceRecord.is_voided || !(canWrite || canVoid)) return entry;
 
   const actions = element('div', 'collection-entry-actions');
@@ -130,14 +178,8 @@ function createEntry(history, serviceRecord, { canWrite, canVoid }) {
     voidButton.addEventListener('click', () => openVoidForm(history, serviceRecord));
     actions.append(voidButton);
   }
-  entry.append(actions);
+  detail.append(actions);
   return entry;
-}
-
-function entryTitle(serviceRecord) {
-  const parts = [serviceRecord.date_service_performed, serviceRecord.service_type_label]
-    .filter((part) => part != null && part !== '');
-  return parts.length ? parts.join(' · ') : 'Service record';
 }
 
 function openRecordForm(history, serviceRecord) {
@@ -319,6 +361,12 @@ function createFormControl(fieldDefinition, serviceRecord, inputId) {
   const input = document.createElement('input');
   input.type = fieldDefinition.type;
   input.value = currentValue;
+  if (fieldDefinition.type === 'date') {
+    // Bounds the year the picker will accept: without them a slipped keystroke
+    // ("0112" for "2012") is a date the field and the database both take.
+    input.min = SERVICE_DATE_FLOOR;
+    input.max = new Date().toLocaleDateString('en-CA');
+  }
   if (fieldDefinition.type === 'number') {
     input.step = '0.01';
     input.inputMode = 'decimal';
