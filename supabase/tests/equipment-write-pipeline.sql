@@ -153,7 +153,7 @@ select throws_ok(
     )
   $$,
   '42501',
-  'Administrator access required',
+  'Editor access required',
   'viewer cannot update equipment'
 );
 

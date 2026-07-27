@@ -42,6 +42,7 @@ import {
   DOCUMENT_FIELDS,
   MAINTENANCE_SECTION_TITLE,
   getCategorySchema,
+  getVisibleSections,
   readPath,
   filterRecords,
   distinctValues,
@@ -637,7 +638,7 @@ function renderRecord(category, record) {
   const fragment = document.createDocumentFragment();
   fragment.append(createRecordHeader(record, schema));
 
-  const sectionNodes = schema.sections.map((section, index) => (
+  const sectionNodes = getVisibleSections(category, getWorkspace().capabilities).map((section, index) => (
     createRecordSection(
       section.title,
       section.fields,
@@ -906,7 +907,7 @@ function createEditorInput(fieldDefinition, record) {
     return textarea;
   }
 
-  if (['boolean', 'status', 'staff', 'vendor', 'equipment'].includes(fieldDefinition.type)) {
+  if (['boolean', 'select', 'status', 'staff', 'vendor', 'equipment'].includes(fieldDefinition.type)) {
     const select = document.createElement('select');
     select.append(new Option('Not provided', ''));
     if (fieldDefinition.type === 'boolean') {

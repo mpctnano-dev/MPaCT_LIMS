@@ -1,4 +1,8 @@
-import { MAINTENANCE_SECTION_TITLE, readPath } from './workspace-schema.js';
+import {
+  MAINTENANCE_SECTION_TITLE,
+  isFieldVisible,
+  readPath,
+} from './workspace-schema.js';
 
 const field = (label, path, type = 'text', options = {}) => Object.freeze({
   label,
@@ -53,7 +57,12 @@ const equipmentSections = [
   {
     title: 'Installation',
     fields: [
-      field('Installation type', 'installation_type'),
+      field('Installation type', 'installation_type', 'select', {
+        options: [
+          { value: 'vendor', label: 'Vendor' },
+          { value: 'self', label: 'Self' },
+        ],
+      }),
       field('Installation status', 'installation_status'),
       field('Installation notes', 'installation_notes', 'textarea'),
       field('Loan status', 'loan_status'),
@@ -238,7 +247,15 @@ export function getEditorSections(category, workspace, record = {}) {
   const sections = sectionsByCategory[category];
   if (!sections) throw new Error(`Unknown inventory category: ${category}`);
 
-  const configured = sections.map((section) => ({
+  const visibleSections = sections
+    .map((section) => ({
+      ...section,
+      fields: section.fields.filter((definition) => (
+        isFieldVisible(category, definition.path, workspace.capabilities)
+      )),
+    }))
+    .filter((section) => section.fields.length > 0);
+  const configured = visibleSections.map((section) => ({
     title: section.title,
     fields: section.fields.map((definition) => configureField(definition, category, workspace, record)),
   }));

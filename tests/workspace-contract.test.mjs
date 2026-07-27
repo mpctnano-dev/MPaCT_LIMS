@@ -11,6 +11,7 @@ function workspacePayload(overrides = {}) {
       inventory_write: true,
       fields_manage: true,
       access_manage: true,
+      financial_read: true,
     },
     field_definitions: [],
     equipment: [{ equipment_id: 1, equipment_name: 'Microscope' }],
@@ -41,6 +42,7 @@ test('normalizes a valid workspace response', () => {
     inventoryWrite: true,
     fieldsManage: true,
     accessManage: true,
+    financialRead: true,
   });
   assert.equal(workspace.records.equipment.length, 1);
   assert.equal(workspace.records.accessory.length, 1);

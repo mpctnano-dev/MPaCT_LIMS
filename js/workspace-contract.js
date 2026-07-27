@@ -29,6 +29,7 @@ export function validateWorkspace(payload) {
     inventoryWrite: payload.capabilities.inventory_write === true,
     fieldsManage: payload.capabilities.fields_manage === true,
     accessManage: payload.capabilities.access_manage === true,
+    financialRead: payload.capabilities.financial_read === true,
   };
 
   const records = {};

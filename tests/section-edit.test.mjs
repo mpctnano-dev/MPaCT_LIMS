@@ -7,6 +7,7 @@ import {
 } from '../js/inventory-editor.js';
 
 const workspace = {
+  capabilities: { financialRead: true },
   fieldDefinitions: [],
   records: {
     equipment: [],

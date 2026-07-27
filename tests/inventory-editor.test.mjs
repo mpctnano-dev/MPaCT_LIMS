@@ -7,6 +7,7 @@ import {
 } from '../js/inventory-editor.js';
 
 const workspace = {
+  capabilities: { financialRead: true },
   fieldDefinitions: [
     {
       entity_type: 'equipment',
@@ -31,6 +32,36 @@ const workspace = {
   staff: [{ staff_id: 4, name: 'A. Researcher' }],
   vendors: [{ vendor_id: 5, name: 'Vendor' }],
 };
+
+test('editor schemas do not expose duplicate field paths', () => {
+  for (const category of ['equipment', 'accessory', 'consumable']) {
+    const paths = getEditorSections(category, workspace)
+      .flatMap((section) => section.fields.map((field) => field.path));
+
+    assert.equal(new Set(paths).size, paths.length, `${category} contains duplicate fields`);
+  }
+});
+
+test('financial inputs are absent without financial read access', () => {
+  const sections = getEditorSections(
+    'equipment',
+    { ...workspace, capabilities: { financialRead: false } }
+  );
+
+  assert.equal(sections.some((section) => section.title === 'Financial'), false);
+});
+
+test('installation type uses the values enforced by the database', () => {
+  const field = getEditorSections('equipment', workspace)
+    .flatMap((section) => section.fields)
+    .find((definition) => definition.path === 'installation_type');
+
+  assert.equal(field.type, 'select');
+  assert.deepEqual(field.options, [
+    { value: 'vendor', label: 'Vendor' },
+    { value: 'self', label: 'Self' },
+  ]);
+});
 
 function valuesFor(sections, record) {
   return Object.fromEntries(sections.flatMap((section) => section.fields.map((field) => {

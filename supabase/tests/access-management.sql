@@ -1,6 +1,6 @@
 begin;
 
-select plan(26);
+select plan(31);
 
 select has_column('public', 'profiles', 'first_name', 'profiles stores first name');
 select has_column('public', 'profiles', 'last_name', 'profiles stores last name');
@@ -16,8 +16,43 @@ select results_eq(
     where role = 'editor'
     order by capability
   $$,
-  $$ values ('inventory.read'::text), ('inventory.write'::text) $$,
-  'editors have read and write inventory capabilities'
+  $$
+    values
+      ('fields.manage'::text),
+      ('financial.read'::text),
+      ('inventory.read'::text),
+      ('inventory.write'::text)
+  $$,
+  'editors have every admin capability except access management'
+);
+
+select results_eq(
+  $$
+    select capability
+    from private.inventory_role_capabilities
+    where role = 'admin'
+    order by capability
+  $$,
+  $$
+    values
+      ('access.manage'::text),
+      ('fields.manage'::text),
+      ('financial.read'::text),
+      ('inventory.read'::text),
+      ('inventory.write'::text)
+  $$,
+  'administrators have the complete capability set'
+);
+
+select results_eq(
+  $$
+    select capability
+    from private.inventory_role_capabilities
+    where role = 'viewer'
+    order by capability
+  $$,
+  $$ values ('inventory.read'::text) $$,
+  'viewers only have general inventory read access'
 );
 
 select is(
@@ -138,6 +173,16 @@ select ok(
   'active editor can write inventory'
 );
 
+select ok(
+  private.inventory_has_capability('fields.manage'),
+  'active editor can manage inventory field definitions'
+);
+
+select ok(
+  private.inventory_has_capability('financial.read'),
+  'active editor can read financial data'
+);
+
 select is(
   public.update_own_profile_v1('Ada', 'Lovelace', 'MPaCT', 'busy')->>'department',
   'MPaCT',
@@ -219,6 +264,12 @@ select is(
   'viewer cannot write inventory'
 );
 
+select is(
+  private.inventory_has_capability('financial.read'),
+  false,
+  'viewer cannot read financial data'
+);
+
 select throws_ok(
   $$
     select public.save_equipment_record_v1(
@@ -228,7 +279,7 @@ select throws_ok(
     )
   $$,
   '42501',
-  'Administrator access required',
+  'Editor access required',
   'viewer cannot create equipment'
 );
 

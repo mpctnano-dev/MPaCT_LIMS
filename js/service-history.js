@@ -4,7 +4,10 @@ import {
   saveEquipmentServiceRecord,
   voidEquipmentServiceRecord,
 } from './storage.js';
-import { SERVICE_RECORD_FIELDS } from './workspace-schema.js';
+import {
+  SERVICE_RECORD_FIELDS,
+  isFieldVisible,
+} from './workspace-schema.js';
 import {
   DOWNTIME_UNITS,
   SERVICE_DATE_FLOOR,
@@ -117,8 +120,8 @@ function syncSummaryCells(history, summary) {
 }
 
 // A record carries a dozen fields, so a full history would run pages long if
-// every one were laid out. Each collapses to the line a reader scans by —
-// date, what was done, who did it — and opens on demand.
+// every one were laid out. Each collapses to the line a reader scans for date,
+// work performed, and provider, then opens on demand.
 function createEntry(history, serviceRecord, { canWrite, canVoid }) {
   const entry = element('article', 'collection-entry service-entry');
   entry.dataset.serviceLogId = String(serviceRecord.service_log_id);
@@ -129,7 +132,7 @@ function createEntry(history, serviceRecord, { canWrite, canVoid }) {
   summary.setAttribute('aria-expanded', 'false');
   summary.setAttribute('aria-controls', detailId);
   summary.append(
-    element('span', 'service-entry-date', serviceRecord.date_service_performed ?? '—'),
+    element('span', 'service-entry-date', serviceRecord.date_service_performed ?? 'Not provided'),
     element('span', 'service-entry-type', serviceRecord.service_type_label ?? 'Service record')
   );
 
@@ -156,9 +159,12 @@ function createEntry(history, serviceRecord, { canWrite, canVoid }) {
   });
 
   const list = element('dl', 'field-list compact');
-  const fields = serviceRecord.is_voided
+  const fields = (serviceRecord.is_voided
     ? [...SERVICE_RECORD_FIELDS, ...VOID_FIELDS]
-    : SERVICE_RECORD_FIELDS;
+    : SERVICE_RECORD_FIELDS
+  ).filter((field) => (
+    isFieldVisible('service', field.path, getWorkspace().capabilities)
+  ));
   for (const field of fields) list.append(createFieldRow(field, serviceRecord[field.path]));
   detail.append(list);
 
@@ -437,4 +443,3 @@ function collectFormValues(form) {
   }
   return values;
 }
-

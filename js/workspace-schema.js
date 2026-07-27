@@ -7,6 +7,24 @@ const field = (label, path, type = 'text') => Object.freeze({ label, path, type 
 const column = (label, path, type = 'text', primary = false) => (
   Object.freeze({ label, path, type, primary })
 );
+const financialPaths = Object.freeze({
+  equipment: new Set([
+    'financial.purchase_order',
+    'financial.date_po_placed',
+    'financial.actual_delivery_date',
+    'financial.equipment_price',
+    'financial.funding_source_type',
+    'financial.primary_vendor_id',
+    'financial.primary_vendor_name',
+    'financial.warranty_expiration_date',
+    'financial.quotation',
+    'financial.associated_project_or_grant',
+    'financial.updated_at',
+  ]),
+  accessory: new Set(['unit_cost', 'total_cost', 'vendor_id', 'vendor_name', 'funding_source']),
+  consumable: new Set(['unit_cost', 'total_cost', 'vendor_id', 'vendor_name', 'funding_source']),
+  service: new Set(['cost_of_service']),
+});
 
 const equipmentSections = [
   {
@@ -320,6 +338,24 @@ export function getCategorySchema(category) {
   const schema = CATEGORY_SCHEMAS[category];
   if (!schema) throw new Error(`Unknown inventory category: ${category}`);
   return schema;
+}
+
+export function getVisibleSections(category, capabilities = {}) {
+  const sections = getCategorySchema(category).sections;
+  if (capabilities.financialRead !== false) return sections;
+  return sections
+    .map((section) => ({
+      ...section,
+      fields: section.fields.filter((definition) => (
+        isFieldVisible(category, definition.path, capabilities)
+      )),
+    }))
+    .filter((section) => section.fields.length > 0);
+}
+
+export function isFieldVisible(category, path, capabilities = {}) {
+  return capabilities.financialRead !== false
+    || !financialPaths[category]?.has(path);
 }
 
 export function readPath(record, path) {
