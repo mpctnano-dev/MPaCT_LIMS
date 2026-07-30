@@ -305,6 +305,7 @@ export function buildInventoryPatch(category, record, sections, rawValues, { cre
 
   for (const fieldDefinition of sections.flatMap((section) => section.fields)) {
     const rawValue = rawValues[fieldDefinition.path];
+    if (creating && isAbsent(rawValue)) continue;
     const nextValue = coerceFieldValue(fieldDefinition, rawValue);
 
     if (fieldDefinition.custom) {
@@ -316,7 +317,7 @@ export function buildInventoryPatch(category, record, sections, rawValues, { cre
 
     const currentValue = normalizeExistingValue(fieldDefinition, getEditorValue(fieldDefinition, record));
     if (!creating && valuesEqual(nextValue, currentValue)) continue;
-    if (creating && isAbsent(nextValue) && !relationTypes.has(fieldDefinition.type)) continue;
+    if (creating && isAbsent(nextValue)) continue;
     setPatchValue(patch, fieldDefinition.path, nextValue);
   }
 
@@ -446,18 +447,30 @@ function configureField(definition, category, workspace, record) {
   const configured = { ...definition };
   if (definition.type === 'staff') configured.options = lookupOptions(workspace.staff, 'staff_id');
   if (definition.type === 'vendor') configured.options = lookupOptions(workspace.vendors, 'vendor_id');
-  if (definition.type === 'equipment') configured.options = recordOptions(workspace.records.equipment, 'equipment_id', 'equipment_name');
-  if (definition.type === 'equipment-list') configured.options = recordOptions(workspace.records.equipment, 'equipment_id', 'equipment_name');
-  if (definition.type === 'consumable-list') configured.options = recordOptions(workspace.records.consumable, 'consumable_id', 'name');
+  if (definition.type === 'equipment') {
+    configured.options = recordOptions('equipment', workspace.records.equipment)
+      .map((option) => ({ ...option, selectLabel: `${option.label} · ${option.note}` }));
+  }
+  if (definition.type === 'equipment-list') {
+    configured.options = recordOptions('equipment', workspace.records.equipment);
+  }
+  if (definition.type === 'consumable-list') {
+    configured.options = recordOptions('consumable', workspace.records.consumable);
+  }
   if (definition.type === 'accessory-list') {
-    configured.options = workspace.records.accessory.map((accessory) => {
+    configured.options = recordOptions('accessory', workspace.records.accessory).map((option) => {
+      const accessory = workspace.records.accessory.find((candidate) => (
+        String(candidate.accessory_id) === option.value
+      ));
       const assignedElsewhere = accessory.equipment_id != null
         && String(accessory.equipment_id) !== String(record.equipment_id ?? '');
       return {
-        value: String(accessory.accessory_id),
-        label: accessory.accessory_name || 'Unnamed accessory',
+        ...option,
         disabled: assignedElsewhere,
-        note: assignedElsewhere ? `Assigned to ${accessory.equipment_name || 'other equipment'}` : null,
+        note: joinOptionDetails(
+          option.note,
+          assignedElsewhere ? `Assigned to ${accessory.equipment_name || 'other equipment'}` : null
+        ),
       };
     });
   }
@@ -488,11 +501,55 @@ function lookupOptions(records, idKey) {
   return records.map((record) => ({ value: String(record[idKey]), label: record.name }));
 }
 
-function recordOptions(records, idKey, nameKey) {
-  return records.map((record) => ({
-    value: String(record[idKey]),
-    label: record[nameKey] || 'Unnamed item',
-  }));
+function recordOptions(category, records) {
+  const identity = {
+    equipment: {
+      idKey: 'equipment_id',
+      nameKey: 'equipment_name',
+      details: (record) => [
+        record.asset_tag || `Equipment #${record.equipment_id}`,
+        joinOptionDetails(record.manufacturer, record.model),
+        record.status,
+        record.current_physical_location,
+      ],
+    },
+    accessory: {
+      idKey: 'accessory_id',
+      nameKey: 'accessory_name',
+      details: (record) => [
+        record.asset_tag || `Accessory #${record.accessory_id}`,
+        joinOptionDetails(record.manufacturer, record.model),
+        record.status,
+        record.current_physical_location || record.storage_location,
+      ],
+    },
+    consumable: {
+      idKey: 'consumable_id',
+      nameKey: 'name',
+      details: (record) => [
+        record.equipment_asset_id || `Consumable #${record.consumable_id}`,
+        record.model_part_number,
+        record.consumable_type,
+        record.status,
+        record.storage_location,
+      ],
+    },
+  }[category];
+
+  return records.map((record) => {
+    const label = record[identity.nameKey] || 'Unnamed item';
+    const details = identity.details(record).filter(Boolean);
+    return {
+      value: String(record[identity.idKey]),
+      label,
+      note: details.join(' · '),
+      searchText: [label, ...details].join(' ').toLocaleLowerCase(),
+    };
+  });
+}
+
+function joinOptionDetails(...values) {
+  return values.filter((value) => typeof value === 'string' && value.trim()).join(' · ');
 }
 
 function statusOptions(workspace, category, currentValue) {
@@ -599,5 +656,9 @@ function valuesEqual(left, right) {
 }
 
 function isAbsent(value) {
-  return value == null || (Array.isArray(value) && value.length === 0);
+  return (
+    value == null
+    || (typeof value === 'string' && value.trim() === '')
+    || (Array.isArray(value) && value.length === 0)
+  );
 }

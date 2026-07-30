@@ -171,8 +171,10 @@ enable_refresh_token_rotation = true
 # Allows refresh tokens to be reused after expiry, up to the specified interval in seconds.
 # Requires enable_refresh_token_rotation = true.
 refresh_token_reuse_interval = 10
-# Allow/disallow new user signups to your project.
-enable_signup = true
+# Access is invite-only. Self-registration would fire the inventory_user_created
+# trigger, which grants an active viewer profile carrying inventory.read over
+# the whole register.
+enable_signup = false
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
@@ -194,7 +196,9 @@ password_requirements = ""
 # rp_origins = ["http://127.0.0.1:3000"]
 
 [auth.rate_limit]
-# Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
+# Governs Supabase's own mailer, which nothing in this app uses: invitations go
+# out through mail/send-invite.php. Supabase's shared mailer delivers only to
+# project team members and caps this at 2 regardless of what is set here.
 email_sent = 2
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
@@ -217,7 +221,7 @@ web3 = 30
 
 [auth.email]
 # Allow/disallow new user signups via email to your project.
-enable_signup = true
+enable_signup = false
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
@@ -229,8 +233,9 @@ secure_password_change = false
 max_frequency = "1m"
 # Number of characters used in the email OTP.
 otp_length = 8
-# Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# Lifetime of an invitation token. Invitations are typically opened whenever the
+# recipient next reads their mail, so this covers an overnight gap.
+otp_expiry = 86400
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -242,10 +247,10 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# The hosted free-tier mailer keeps its default template until custom SMTP is configured.
-[auth.email.template.invite]
-subject = "You are invited to MPaCT Lab Inventory"
-content_path = "./supabase/templates/invite.html"
+# No invite template block: Supabase rejects template changes on this plan
+# while the default email provider is in use, and the rejection fails the whole
+# config push, including the auth settings above. Invitations are rendered and
+# sent by mail/send-invite.php from mail/invite-email.html.
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

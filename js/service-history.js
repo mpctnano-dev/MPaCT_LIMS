@@ -3,7 +3,7 @@ import {
   loadEquipmentServiceHistory,
   saveEquipmentServiceRecord,
   voidEquipmentServiceRecord,
-} from './storage.js';
+} from './storage.js?v=20260730-source-records-8';
 import {
   SERVICE_RECORD_FIELDS,
   isFieldVisible,
@@ -15,7 +15,7 @@ import {
   buildServiceRecordPatch,
   combineDowntime,
   splitDowntime,
-} from './inventory-editor.js';
+} from './inventory-editor.js?v=20260729-photo-ui-4';
 import { createFieldRow, element, renderFieldValue, slug } from './record-fields.js';
 
 const VOID_FIELDS = Object.freeze([

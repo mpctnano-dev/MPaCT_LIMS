@@ -61,12 +61,14 @@ function cleanInviteRedirect(value: unknown, requestOrigin: string | null) {
   }
 }
 
-function publicUser(user: {
+type AuthUser = {
   id: string;
   email?: string;
   email_confirmed_at?: string | null;
   last_sign_in_at?: string | null;
-}, profile?: ProfileRow | null) {
+};
+
+function publicUser(user: AuthUser, profile?: ProfileRow | null) {
   return {
     id: user.id,
     email: profile?.email || user.email || '',
@@ -91,14 +93,68 @@ async function loadProfileMap(adminClient: SupabaseClient, userIds: string[]) {
   return new Map((data as ProfileRow[] | null ?? []).map((row) => [row.id, row]));
 }
 
+// PostgREST reports a .single() that matched nothing as PGRST116 rather than as
+// an empty result, so a target that no longer exists arrives here as an error.
+function isMissingRow(error: { code?: string } | null) {
+  return error?.code === 'PGRST116';
+}
+
 function inviteErrorResponse(error: { code?: string; message: string; status?: number }) {
   if (error.status === 429 || error.code === 'over_email_send_rate_limit') {
     return response({ error: 'Email sending is temporarily rate-limited. Wait before trying again.' }, 429);
   }
-  if (error.code === 'email_address_not_authorized') {
-    return response({ error: 'Supabase is not authorized to email this address.' }, 400);
+  if (error.code === 'email_exists') {
+    return response({ error: 'That email already has an account.' }, 409);
   }
   return response({ error: error.message }, 400);
+}
+
+// generate_link creates the account and returns its one-time token without
+// sending mail. The account exists once this returns, so a send that fails
+// afterwards leaves a member who can be resent to rather than a failed invite.
+type MintedInvitation =
+  | { ok: false; error: { code?: string; message: string; status?: number } }
+  | { ok: true; user: AuthUser; tokenHash: string };
+
+async function mintInvitation(
+  adminClient: SupabaseClient,
+  email: string,
+  redirectTo: string,
+): Promise<MintedInvitation> {
+  const { data, error } = await adminClient.auth.admin.generateLink({
+    type: 'invite',
+    email,
+    options: { redirectTo },
+  });
+  if (error) return { ok: false, error };
+  const tokenHash = data.properties?.hashed_token;
+  if (!data.user || !tokenHash) {
+    return { ok: false, error: { message: 'Invitation link could not be created' } };
+  }
+  return { ok: true, user: data.user, tokenHash };
+}
+
+// mailgate.nau.edu accepts unauthenticated mail from on-campus hosts and
+// refuses everything else, so it is unreachable from Supabase's own mailer.
+// mail/send-invite.php runs on campus and relays on this function's behalf.
+async function sendInvitationEmail(email: string, tokenHash: string) {
+  const endpoint = requiredEnvironment('INVITE_MAIL_ENDPOINT');
+  const secret = requiredEnvironment('INVITE_MAIL_SECRET');
+  try {
+    const mailResponse = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Invite-Secret': secret },
+      body: JSON.stringify({ email, token_hash: tokenHash }),
+      // The relay talks SMTP synchronously, so a stalled handshake would hold
+      // this request open for as long as the function is allowed to run.
+      signal: AbortSignal.timeout(15000),
+    });
+    if (mailResponse.ok) return true;
+    console.error('invite mail relay rejected', mailResponse.status, await mailResponse.text());
+  } catch (error) {
+    console.error('invite mail relay unreachable', (error as Error).message);
+  }
+  return false;
 }
 
 Deno.serve(async (request) => {
@@ -164,14 +220,11 @@ Deno.serve(async (request) => {
       if (!roles.has(role)) return response({ error: 'Invalid role' }, 400);
       if (!redirectTo) return response({ error: 'Invalid invite destination' }, 400);
 
-      const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
-        email,
-        { redirectTo },
-      );
-      if (inviteError) return inviteErrorResponse(inviteError);
+      const invitation = await mintInvitation(adminClient, email, redirectTo);
+      if (!invitation.ok) return inviteErrorResponse(invitation.error);
 
       const profilePayload = {
-        id: inviteData.user.id,
+        id: invitation.user.id,
         role,
         email,
         first_name,
@@ -185,12 +238,28 @@ Deno.serve(async (request) => {
         .upsert(profilePayload, { onConflict: 'id' })
         .select('id,role,first_name,last_name,department,email,availability,is_active')
         .single();
-      if (profileError) throw profileError;
+      // The account already exists at this point and the auth trigger has
+      // seeded it a viewer profile, so the requested role is the only thing
+      // missing. Reporting a plain failure would hide an account that is live.
+      if (profileError) {
+        console.error('invite profile write failed', profileError.message);
+        return response({
+          error: `${email} was invited but their role could not be set. `
+            + 'They currently have viewer access; set the role from the member list.',
+        }, 500);
+      }
+
+      if (!await sendInvitationEmail(email, invitation.tokenHash)) {
+        return response({
+          error: `${email} was added but the invitation email could not be sent. `
+            + 'Use Resend invitation from the member list to try again.',
+        }, 502);
+      }
 
       return response({
         user: publicUser(
           {
-            id: inviteData.user.id,
+            id: invitation.user.id,
             email,
             email_confirmed_at: null,
             last_sign_in_at: null,
@@ -216,14 +285,14 @@ Deno.serve(async (request) => {
         return response({ error: 'The pending account has no valid email address' }, 409);
       }
 
-      const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(
-        email,
-        { redirectTo },
-      );
-      if (inviteError) return inviteErrorResponse(inviteError);
+      const invitation = await mintInvitation(adminClient, email, redirectTo);
+      if (!invitation.ok) return inviteErrorResponse(invitation.error);
+      if (!await sendInvitationEmail(email, invitation.tokenHash)) {
+        return response({ error: 'The invitation email could not be sent. Try again shortly.' }, 502);
+      }
 
       const profileById = await loadProfileMap(adminClient, [userId]);
-      return response({ user: publicUser(inviteData.user, profileById.get(userId)) });
+      return response({ user: publicUser(invitation.user, profileById.get(userId)) });
     }
 
     if (action === 'remove-user') {
@@ -263,6 +332,7 @@ Deno.serve(async (request) => {
         .eq('id', userId)
         .select('id,role,first_name,last_name,department,email,availability,is_active')
         .single();
+      if (isMissingRow(profileError)) return response({ error: 'User not found' }, 404);
       if (profileError) throw profileError;
       return response({ profile });
     }
@@ -294,6 +364,7 @@ Deno.serve(async (request) => {
         .eq('id', userId)
         .select('id,role,first_name,last_name,department,email,availability,is_active')
         .single();
+      if (isMissingRow(profileError)) return response({ error: 'User not found' }, 404);
       if (profileError) throw profileError;
       return response({ profile });
     }

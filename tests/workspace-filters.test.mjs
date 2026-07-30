@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
@@ -9,6 +10,7 @@ import {
 
 const equipment = getCategorySchema('equipment');
 const consumable = getCategorySchema('consumable');
+const inventoryJs = await readFile(new URL('../js/inventory.js', import.meta.url), 'utf8');
 
 const equipmentRecords = [
   { equipment_name: 'Microscope', status: 'Operational', current_physical_location: 'Lab A' },
@@ -40,6 +42,20 @@ test('query still matches across all fields, case-insensitively', () => {
   assert.deepEqual(result.map((r) => r.equipment_name), ['Spinner']);
 });
 
+test('query matches record values without matching field names', () => {
+  const records = [
+    { accessory_name: 'Vacuum pump', item_link_url: null },
+    { accessory_name: 'TEM sample holder', item_link_url: null },
+  ];
+
+  const result = filterRecords(
+    records,
+    { query: 'tem' },
+    getCategorySchema('accessory')
+  );
+  assert.deepEqual(result.map((record) => record.accessory_name), ['TEM sample holder']);
+});
+
 test('query and filters compose', () => {
   const result = filterRecords(equipmentRecords, { location: 'Lab A', query: 'oven' }, equipment);
   assert.deepEqual(result.map((r) => r.equipment_name), ['Oven']);
@@ -64,4 +80,15 @@ test('distinctValues dedupes, drops blanks, and sorts', () => {
     {},
   ];
   assert.deepEqual(distinctValues(records, 'current_physical_location'), ['Lab A', 'Lab B']);
+});
+
+test('category changes preserve the global search and reset category-specific filters', () => {
+  const switchCategory = inventoryJs.match(
+    /function switchCategory\(category\) \{[\s\S]*?\n\}/
+  )?.[0];
+
+  assert.ok(switchCategory, 'switchCategory should remain directly testable');
+  assert.doesNotMatch(switchCategory, /state\.query\s*=/);
+  assert.doesNotMatch(switchCategory, /searchInput\.value\s*=/);
+  assert.match(switchCategory, /state\.filters = \{ location: '', status: '' \}/);
 });

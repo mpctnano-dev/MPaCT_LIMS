@@ -161,6 +161,18 @@ test('create omits empty optional values and includes selected relationships', (
   });
 });
 
+test('an untouched create form produces no patch or discard state', () => {
+  const sections = getEditorSections('equipment', workspace, {});
+  const values = Object.fromEntries(sections.flatMap((section) => (
+    section.fields.map((field) => [field.path, field.type.endsWith('-list') ? [] : ''])
+  )));
+
+  assert.deepEqual(
+    buildInventoryPatch('equipment', {}, sections, values, { creating: true }),
+    {}
+  );
+});
+
 test('rejects negative quantities and costs', () => {
   const sections = getEditorSections('consumable', workspace, { name: 'Probe' });
   const values = valuesFor(sections, { name: 'Probe' });
@@ -190,4 +202,39 @@ test('rejects unsupported URL protocols', () => {
     () => buildInventoryPatch('consumable', { name: 'Probe' }, sections, values),
     /http or https URL/
   );
+});
+
+test('duplicate relationship names expose stable identifiers and searchable context', () => {
+  const duplicateWorkspace = {
+    ...workspace,
+    records: {
+      ...workspace.records,
+      consumable: [
+        {
+          consumable_id: 31,
+          name: 'Thermocouple',
+          equipment_asset_id: 'T-01',
+          model_part_number: 'T1XS304',
+          status: 'In stock',
+          storage_location: 'Cabinet A',
+        },
+        {
+          consumable_id: 32,
+          name: 'Thermocouple',
+          equipment_asset_id: 'K-03',
+          model_part_number: 'K1XS316',
+          status: 'In use',
+          storage_location: 'Cabinet B',
+        },
+      ],
+    },
+  };
+  const field = getEditorSections('equipment', duplicateWorkspace, {})
+    .flatMap((section) => section.fields)
+    .find((definition) => definition.path === 'consumable_ids');
+
+  assert.equal(field.options[0].label, 'Thermocouple');
+  assert.match(field.options[0].note, /T-01 · T1XS304 · In stock · Cabinet A/);
+  assert.match(field.options[0].searchText, /thermocouple t-01 t1xs304 in stock cabinet a/);
+  assert.match(field.options[1].note, /K-03 · K1XS316/);
 });

@@ -11,7 +11,8 @@ import {
   renderFieldValue,
   slug,
 } from './record-fields.js';
-import { attachServiceHistory } from './service-history.js';
+import { attachServiceHistory } from './service-history.js?v=20260730-source-records-8';
+import { attachPurchaseHistory } from './purchase-history.js?v=20260730-source-records-8';
 import {
   archiveInventoryRecord,
   getRecord,
@@ -19,17 +20,24 @@ import {
   getSession,
   getWorkspace,
   loadInventory,
+  recordPhotoUrl,
+  removeRecordPhoto,
   saveInventoryRecord,
   signIn,
   signOut,
   subscribeToAuthChanges,
   updateOwnProfile,
-} from './storage.js';
+  uploadRecordPhoto,
+} from './storage.js?v=20260730-source-records-8';
+import {
+  PHOTO_ACCEPT_ATTRIBUTE,
+  compressRecordPhoto,
+} from './record-photo.js?v=20260729-photo-ui-4';
 import {
   buildInventoryPatch,
   fieldValueForInput,
   getEditorSections,
-} from './inventory-editor.js';
+} from './inventory-editor.js?v=20260729-photo-ui-4';
 import { recordId } from './workspace-contract.js';
 import {
   availabilityLabel,
@@ -46,7 +54,7 @@ import {
   readPath,
   filterRecords,
   distinctValues,
-} from './workspace-schema.js';
+} from './workspace-schema.js?v=20260729-search-state-7';
 
 const customTypeMap = Object.freeze({
   boolean: 'boolean',
@@ -70,6 +78,9 @@ const state = {
   editorSections: [],
   editingSection: null,
   saving: false,
+  photoProcessing: false,
+  pendingPhoto: null,
+  pendingPhotoUrl: null,
 };
 
 const authScreen = document.getElementById('auth-screen');
@@ -296,18 +307,21 @@ recordBack.addEventListener('click', async () => {
 });
 
 recordDialog.addEventListener('close', () => {
+  clearPendingRecordPhoto();
   state.activeRecord = null;
   state.recordHistory = [];
   state.recordMode = 'view';
   state.editorSections = [];
   state.editingSection = null;
   state.saving = false;
+  state.photoProcessing = false;
   recordContent.replaceChildren();
   if (state.lastFocusedElement?.isConnected) state.lastFocusedElement.focus();
   state.lastFocusedElement = null;
 });
 
 recordDialog.addEventListener('cancel', (event) => {
+  if (event.target !== recordDialog) return;
   event.preventDefault();
   requestRecordClose();
 });
@@ -384,8 +398,6 @@ function showSignIn({ resetForm = false } = {}) {
 function switchCategory(category) {
   if (!CATEGORY_ORDER.includes(category)) return;
   state.category = category;
-  state.query = '';
-  searchInput.value = '';
   state.filters = { location: '', status: '' };
   syncCategoryTabs();
   syncWriteControls();
@@ -636,7 +648,7 @@ function renderRecord(category, record) {
   recordContext.textContent = schema.singular;
 
   const fragment = document.createDocumentFragment();
-  fragment.append(createRecordHeader(record, schema));
+  fragment.append(createRecordHeader(category, record, schema));
 
   const sectionNodes = getVisibleSections(category, getWorkspace().capabilities).map((section, index) => (
     createRecordSection(
@@ -689,6 +701,11 @@ function renderRecord(category, record) {
       { editorSectionDefinition: accessoryEditor, category, record }
     ));
   } else if (category === 'consumable') {
+    attachPurchaseHistory(
+      sectionNodes.find((node) => node.dataset.sectionTitle === 'Cost and sourcing'),
+      record,
+      { confirmAction }
+    );
     sectionNodes.push(createRelationshipSection(
       'Linked equipment',
       'equipment',
@@ -728,7 +745,7 @@ function scopeEditorSection(sectionDefinition, title, fieldPaths = null) {
   };
 }
 
-function createRecordHeader(record, schema) {
+function createRecordHeader(category, record, schema) {
   const header = element('header', 'record-masthead');
   const copy = element('div', 'record-masthead-copy');
   copy.append(element('p', 'record-eyebrow', schema.singular));
@@ -745,24 +762,114 @@ function createRecordHeader(record, schema) {
   }
   header.append(copy);
 
-  const keyFacts = createKeyFacts(record, schema);
-  if (keyFacts) header.append(keyFacts);
+  header.append(createRecordPhoto(category, record, schema));
   return header;
 }
 
-function createKeyFacts(record, schema) {
-  const facts = (schema.keyFacts ?? []).filter((fact) => hasValue(readPath(record, fact.path)));
-  if (facts.length === 0) return null;
-  const list = element('dl', 'record-keyfacts');
-  for (const fact of facts) {
-    const item = element('div', 'record-keyfact');
-    item.append(element('dt', 'record-keyfact-label', fact.label));
-    const value = element('dd', 'record-keyfact-value');
-    renderFieldValue(value, readPath(record, fact.path), fact.type);
-    item.append(value);
-    list.append(item);
+function createRecordPhoto(category, record, schema) {
+  const figure = element('figure', 'record-photo');
+  const frame = element('div', 'record-photo-frame');
+  const path = readPath(record, schema.photoPath);
+
+  if (path) {
+    const image = element('img', 'record-photo-image');
+    image.alt = `Photo of ${displayText(readPath(record, schema.namePath))}`;
+    image.decoding = 'async';
+    image.addEventListener('error', () => {
+      if (image.isConnected) {
+        frame.replaceChildren(element('p', 'record-photo-empty', 'Photo unavailable.'));
+      }
+    }, { once: true });
+    // The bucket is private, so the source is a signed URL that has to be
+    // fetched. The frame is sized by CSS rather than by the image, so the
+    // masthead does not reflow when the URL arrives.
+    recordPhotoUrl(path).then((url) => {
+      if (!image.isConnected) return;
+      if (url) image.src = url;
+      else frame.replaceChildren(element('p', 'record-photo-empty', 'Photo unavailable.'));
+    });
+    frame.append(image);
+  } else {
+    frame.append(element('p', 'record-photo-empty', 'No photo yet'));
   }
-  return list;
+  figure.append(frame);
+
+  if (getWorkspace().capabilities.inventoryWrite) {
+    figure.append(createRecordPhotoControls(category, record, schema, path));
+  }
+  return figure;
+}
+
+function createRecordPhotoControls(category, record, schema, path) {
+  const controls = element('figcaption', 'record-photo-controls');
+
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.id = 'record-photo-input';
+  input.className = 'record-photo-input';
+  input.accept = PHOTO_ACCEPT_ATTRIBUTE;
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    // Cleared before the upload so that reselecting the same file after a
+    // failure still fires a change event.
+    input.value = '';
+    if (file) applyRecordPhoto(category, record, schema, file);
+  });
+
+  const chooser = element('label', 'record-photo-action', path ? 'Replace photo' : 'Add photo');
+  chooser.setAttribute('for', input.id);
+  // The input precedes its label so a focus ring can be drawn on the label
+  // while the clipped input holds focus.
+  controls.append(input, chooser);
+
+  if (path) {
+    const remove = element('button', 'record-photo-action record-photo-remove', 'Remove');
+    remove.type = 'button';
+    remove.addEventListener('click', () => removeRecordPhotoWithConfirmation(category, record, schema));
+    controls.append(remove);
+  }
+  return controls;
+}
+
+async function removeRecordPhotoWithConfirmation(category, record, schema) {
+  const confirmed = await confirmAction({
+    title: 'Remove this photo?',
+    message: 'The image is deleted from storage. Uploading a replacement is the only way to restore it.',
+    confirmLabel: 'Remove',
+    danger: true,
+  });
+  if (confirmed) applyRecordPhoto(category, record, schema, null);
+}
+
+async function applyRecordPhoto(category, record, schema, file) {
+  if (state.saving) return;
+  const id = recordId(category, record);
+  const previousPath = readPath(record, schema.photoPath);
+  let uploadedPath = null;
+
+  state.saving = true;
+  try {
+    if (file) {
+      showToast('Optimizing photo…');
+      const { blob, extension } = await compressRecordPhoto(file);
+      uploadedPath = await uploadRecordPhoto(category, id, blob, extension);
+    }
+    const savedRecord = await saveInventoryRecord(category, {
+      id,
+      expectedUpdatedAt: record.updated_at,
+      patch: { [schema.photoPath]: uploadedPath },
+    });
+    if (previousPath) removeRecordPhoto(previousPath);
+    renderRecord(category, savedRecord);
+    showToast(file ? 'Photo saved.' : 'Photo removed.');
+  } catch (error) {
+    // The record still points at the previous photo, so an upload that got as
+    // far as the bucket is now unreachable.
+    if (uploadedPath) removeRecordPhoto(uploadedPath);
+    showToast(error.message);
+  } finally {
+    state.saving = false;
+  }
 }
 
 function createRecordActionsSection(category, record, schema) {
@@ -784,6 +891,7 @@ function createRecordActionsSection(category, record, schema) {
 
 function openCreateRecord(category) {
   if (!getWorkspace()?.capabilities.inventoryWrite) return;
+  clearPendingRecordPhoto();
   state.lastFocusedElement = addRecordButton;
   state.recordHistory = [];
   state.activeRecord = { category, id: null };
@@ -814,6 +922,7 @@ function renderCreateRecord(category) {
   title.id = 'record-title';
   copy.append(title);
   masthead.append(copy);
+  masthead.append(createPendingRecordPhoto(category, schema));
   form.append(masthead);
 
   const sectionNodes = state.editorSections.map((section, index) => (
@@ -842,6 +951,94 @@ function renderCreateRecord(category) {
   footer.append(actions);
   form.append(footer);
   recordContent.replaceChildren(form);
+}
+
+function createPendingRecordPhoto(category, schema) {
+  const figure = element('figure', 'record-photo pending-record-photo');
+  const frame = element('div', 'record-photo-frame');
+
+  if (state.pendingPhotoUrl) {
+    const image = element('img', 'record-photo-image');
+    image.alt = `New ${schema.singular.toLocaleLowerCase()} photo preview`;
+    image.src = state.pendingPhotoUrl;
+    frame.append(image);
+  } else {
+    frame.append(element('p', 'record-photo-empty', 'No photo yet'));
+  }
+  figure.append(frame);
+
+  const controls = element('figcaption', 'record-photo-controls');
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.id = `new-${category}-photo-input`;
+  input.className = 'record-photo-input';
+  input.accept = PHOTO_ACCEPT_ATTRIBUTE;
+  input.disabled = state.photoProcessing;
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) await stagePendingRecordPhoto(file);
+  });
+
+  const chooser = element(
+    'label',
+    'record-photo-action',
+    state.photoProcessing
+      ? 'Optimizing…'
+      : state.pendingPhoto
+        ? 'Replace photo'
+        : 'Add photo'
+  );
+  chooser.setAttribute('for', input.id);
+  controls.append(input, chooser);
+
+  if (state.pendingPhoto && !state.photoProcessing) {
+    const remove = element('button', 'record-photo-action record-photo-remove', 'Remove');
+    remove.type = 'button';
+    remove.addEventListener('click', () => {
+      clearPendingRecordPhoto();
+      replacePendingRecordPhoto(category, schema, { focusChooser: true });
+    });
+    controls.append(remove);
+  }
+
+  figure.append(controls);
+  return figure;
+}
+
+async function stagePendingRecordPhoto(file) {
+  if (state.photoProcessing || state.recordMode !== 'create') return;
+  const category = state.activeRecord?.category;
+  const schema = getCategorySchema(category);
+  state.photoProcessing = true;
+  replacePendingRecordPhoto(category, schema);
+
+  try {
+    const photo = await compressRecordPhoto(file);
+    clearPendingRecordPhoto();
+    state.pendingPhoto = photo;
+    state.pendingPhotoUrl = URL.createObjectURL(photo.blob);
+    showToast('Photo optimized and ready to save.');
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    state.photoProcessing = false;
+    replacePendingRecordPhoto(category, schema, { focusChooser: true });
+  }
+}
+
+function replacePendingRecordPhoto(category, schema, { focusChooser = false } = {}) {
+  const current = recordContent.querySelector('.pending-record-photo');
+  if (!current) return;
+  const replacement = createPendingRecordPhoto(category, schema);
+  current.replaceWith(replacement);
+  if (focusChooser) replacement.querySelector('.record-photo-action')?.focus();
+}
+
+function clearPendingRecordPhoto() {
+  if (state.pendingPhotoUrl) URL.revokeObjectURL(state.pendingPhotoUrl);
+  state.pendingPhoto = null;
+  state.pendingPhotoUrl = null;
 }
 
 function createEditorSection(sectionDefinition, record, index) {
@@ -915,7 +1112,7 @@ function createEditorInput(fieldDefinition, record) {
     } else {
       for (const option of fieldDefinition.options ?? []) {
         const value = typeof option === 'string' ? option : option.value;
-        const label = typeof option === 'string' ? option : option.label;
+        const label = typeof option === 'string' ? option : option.selectLabel ?? option.label;
         select.append(new Option(label, value));
       }
     }
@@ -940,30 +1137,74 @@ function createRelationshipField(fieldDefinition, record) {
   const fieldset = element('fieldset', 'editor-field editor-field-wide relationship-field');
   fieldset.append(element('legend', 'editor-label', fieldDefinition.label));
   const selected = new Set((fieldValueForInput(fieldDefinition, record) || []).map(String));
+  const searchId = `relationship-search-${slug(fieldDefinition.path)}`;
+  const searchLabel = element('label', 'relationship-search-label', `Search ${fieldDefinition.label.toLocaleLowerCase()}`);
+  searchLabel.htmlFor = searchId;
+  const search = document.createElement('input');
+  search.id = searchId;
+  search.type = 'search';
+  search.className = 'relationship-search';
+  search.autocomplete = 'off';
+  search.placeholder = 'Search name, ID, model, status, or location';
+
+  const resultStatus = element('p', 'relationship-result-status');
+  resultStatus.setAttribute('aria-live', 'polite');
+  const noMatches = element('p', 'section-empty relationship-no-matches', 'No matching inventory items.');
+  noMatches.hidden = true;
   const list = element('div', 'relationship-options');
   if (!fieldDefinition.options?.length) {
     list.append(element('p', 'section-empty', 'No inventory items are available to link.'));
+    search.disabled = true;
   } else {
     for (const option of fieldDefinition.options) {
       const row = element('label', 'relationship-option');
+      row.dataset.searchText = option.searchText ?? `${option.label} ${option.note ?? ''}`.toLocaleLowerCase();
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.name = fieldDefinition.path;
       checkbox.value = option.value;
       checkbox.checked = selected.has(String(option.value));
       checkbox.disabled = option.disabled === true;
-      row.append(checkbox, element('span', null, option.label));
+      row.append(checkbox, element('span', 'relationship-option-name', option.label));
       if (option.note) row.append(element('small', null, option.note));
       list.append(row);
     }
+    list.append(noMatches);
   }
-  fieldset.append(list);
+
+  const updateStatus = () => {
+    const options = [...list.querySelectorAll('.relationship-option')];
+    const visible = options.filter((option) => !option.hidden).length;
+    const checked = options.filter((option) => option.querySelector('input')?.checked).length;
+    resultStatus.textContent = `${checked} selected · ${visible} of ${options.length} shown`;
+    noMatches.hidden = visible !== 0;
+  };
+  search.addEventListener('input', () => {
+    const queryTokens = search.value
+      .trim()
+      .toLocaleLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    for (const option of list.querySelectorAll('.relationship-option')) {
+      const optionTokens = option.dataset.searchText.split(/\s+/);
+      option.hidden = queryTokens.length > 0 && !queryTokens.every((queryToken) => (
+        optionTokens.some((optionToken) => optionToken.startsWith(queryToken))
+      ));
+    }
+    updateStatus();
+  });
+  list.addEventListener('change', updateStatus);
+  updateStatus();
+
+  const tools = element('div', 'relationship-tools');
+  tools.append(searchLabel, search, resultStatus);
+  fieldset.append(tools, list);
   return fieldset;
 }
 
 async function submitRecordEditor(event) {
   event.preventDefault();
-  if (state.saving) return;
+  if (state.saving || state.photoProcessing) return;
   const form = event.currentTarget;
   const status = form.querySelector('#editor-status');
   const saveButton = form.querySelector('button[type="submit"]');
@@ -982,11 +1223,33 @@ async function submitRecordEditor(event) {
     state.saving = true;
     saveButton.disabled = true;
     status.textContent = 'Saving changes…';
-    const savedRecord = await saveInventoryRecord(category, {
+    let savedRecord = await saveInventoryRecord(category, {
       id: null,
       expectedUpdatedAt: null,
       patch,
     });
+    let photoError = null;
+    let uploadedPath = null;
+    if (state.pendingPhoto) {
+      try {
+        status.textContent = 'Saving optimized photo…';
+        uploadedPath = await uploadRecordPhoto(
+          category,
+          recordId(category, savedRecord),
+          state.pendingPhoto.blob,
+          state.pendingPhoto.extension
+        );
+        savedRecord = await saveInventoryRecord(category, {
+          id: recordId(category, savedRecord),
+          expectedUpdatedAt: savedRecord.updated_at,
+          patch: { [getCategorySchema(category).photoPath]: uploadedPath },
+        });
+      } catch (error) {
+        if (uploadedPath) removeRecordPhoto(uploadedPath);
+        photoError = error;
+      }
+    }
+    clearPendingRecordPhoto();
     state.activeRecord = { category, id: recordId(category, savedRecord) };
     state.recordMode = 'view';
     state.editorSections = [];
@@ -996,7 +1259,9 @@ async function submitRecordEditor(event) {
     renderRecord(category, savedRecord);
     recordBack.hidden = state.recordHistory.length === 0;
     recordContent.scrollTop = 0;
-    showToast(`${getCategorySchema(category).singular} added.`);
+    showToast(photoError
+      ? `${getCategorySchema(category).singular} added, but the photo could not be saved: ${photoError.message}`
+      : `${getCategorySchema(category).singular} added.`);
   } catch (error) {
     status.textContent = error.message;
     status.focus();
@@ -1028,7 +1293,7 @@ function collectFieldValues(container, sections) {
 }
 
 async function cancelRecordEditor() {
-  if (state.saving) return;
+  if (state.saving || state.photoProcessing) return;
   if (editorHasChanges() && !await confirmAction({
     title: 'Discard unsaved changes?',
     message: 'The values in this form have not been sent to the database.',
@@ -1040,7 +1305,7 @@ async function cancelRecordEditor() {
 }
 
 async function requestRecordClose() {
-  if (state.saving) return;
+  if (state.saving || state.photoProcessing) return;
   if (!await discardActiveSectionEdit({
     title: 'Close without saving?',
     message: 'Unsaved changes in this section will be discarded.',
@@ -1061,6 +1326,7 @@ async function requestRecordClose() {
 function editorHasChanges() {
   const form = document.getElementById('record-editor');
   if (!form || !state.activeRecord) return false;
+  if (state.pendingPhoto) return true;
   try {
     const patch = buildInventoryPatch(
       state.activeRecord.category,
@@ -1555,7 +1821,7 @@ function createRelationshipSection(
     info.append(element('span', 'related-tile-name', name));
     const status = readPath(fullRecord ?? related, schema.statusPath);
     if (hasValue(status)) info.append(createStatusBadge(status));
-    tile.append(createThumbPlaceholder(), info);
+    tile.append(createRelatedThumb(fullRecord ?? related, schema), info);
     collection.append(tile);
   }
   body.append(collection);
@@ -1563,11 +1829,36 @@ function createRelationshipSection(
   return section;
 }
 
-// Image placeholder for linked tiles until per-item photos exist; the square
-// keeps card height fixed now so the layout won't reflow when photos arrive.
-function createThumbPlaceholder() {
+function createRelatedThumb(record, schema) {
   const thumb = element('span', 'related-thumb');
   thumb.setAttribute('aria-hidden', 'true');
+  const path = readPath(record, schema.photoPath);
+  if (!path) {
+    thumb.append(createThumbPlaceholder());
+    return thumb;
+  }
+
+  const image = element('img', 'related-thumb-image');
+  image.alt = '';
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  const showPlaceholder = () => {
+    if (image.isConnected) thumb.replaceChildren(createThumbPlaceholder());
+  };
+  image.addEventListener('error', showPlaceholder, { once: true });
+  thumb.append(image);
+
+  // A related item can disappear while its signed URL is being created.
+  // Avoid writing the result into a tile that no longer represents the record.
+  recordPhotoUrl(path).then((url) => {
+    if (!image.isConnected) return;
+    if (url) image.src = url;
+    else showPlaceholder();
+  });
+  return thumb;
+}
+
+function createThumbPlaceholder() {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
@@ -1576,8 +1867,7 @@ function createThumbPlaceholder() {
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   svg.innerHTML = '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>';
-  thumb.append(svg);
-  return thumb;
+  return svg;
 }
 
 function createSectionNavigation(sections) {

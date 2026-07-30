@@ -14,6 +14,12 @@ const SAVE_FUNCTIONS = Object.freeze({
 const INVENTORY_MUTATION_TIMEOUT_MS = 15_000;
 const THEME_KEY = 'nau_inventory_theme';
 
+const PHOTO_BUCKET = 'record-photos';
+// The bucket is private, so a photo is reached through a signed URL. An hour
+// outlasts any single sitting with a record open, and the URL is reissued on
+// the next render.
+const PHOTO_URL_TTL_SECONDS = 3600;
+
 let workspace = null;
 let recordMaps = emptyRecordMaps();
 
@@ -205,6 +211,40 @@ export async function archiveInventoryRecord(category, id, expectedUpdatedAt) {
   return data;
 }
 
+export async function uploadRecordPhoto(category, id, blob, extension) {
+  if (!SAVE_FUNCTIONS[category] || !id || !blob) {
+    throw new Error('The photo upload request is invalid.');
+  }
+
+  // A fresh name per upload rather than a fixed one per record: overwriting in
+  // place would leave every browser and CDN holding the previous image under a
+  // URL that still looks current.
+  const path = `${category}/${id}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .upload(path, blob, { contentType: blob.type, cacheControl: '3600' });
+  if (error) throw publicDatabaseError('Unable to upload this photo', error);
+  return path;
+}
+
+export async function removeRecordPhoto(path) {
+  if (!path) return;
+  const { error } = await supabase.storage.from(PHOTO_BUCKET).remove([path]);
+  if (error) logDatabaseFailure('Unable to remove a replaced photo', error);
+}
+
+export async function recordPhotoUrl(path) {
+  if (!path) return null;
+  const { data, error } = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .createSignedUrl(path, PHOTO_URL_TTL_SECONDS);
+  if (error) {
+    logDatabaseFailure('Unable to read this photo', error);
+    return null;
+  }
+  return data.signedUrl;
+}
+
 export async function loadEquipmentServiceHistory(equipmentId, cursor = null) {
   if (!equipmentId) throw new Error('The service history request is invalid.');
 
@@ -261,6 +301,78 @@ export async function voidEquipmentServiceRecord(serviceLogId, expectedUpdatedAt
 
   applyServiceSummary(data?.service_record?.equipment_id, data?.service_summary);
   return data;
+}
+
+export async function loadConsumablePurchaseHistory(consumableId, cursor = null) {
+  if (!consumableId) throw new Error('The purchase history request is invalid.');
+
+  const { data, error } = await supabase
+    .rpc('get_consumable_purchase_history_v1', {
+      p_consumable_id: consumableId,
+      p_before_date: cursor?.before_date ?? null,
+      p_before_id: cursor?.before_id ?? null,
+    })
+    .abortSignal(AbortSignal.timeout(INVENTORY_MUTATION_TIMEOUT_MS));
+  if (error) throw publicDatabaseError('Unable to load purchase history', error);
+  return data;
+}
+
+export async function saveConsumablePurchase(consumableId, clientRequestId, record) {
+  if (
+    !consumableId
+    || !clientRequestId
+    || record == null
+    || typeof record !== 'object'
+    || Array.isArray(record)
+  ) {
+    throw new Error('The purchase save request is invalid.');
+  }
+
+  return executeInventoryMutation(
+    supabase.rpc('save_consumable_purchase_v1', {
+      p_consumable_id: consumableId,
+      p_client_request_id: clientRequestId,
+      p_record: record,
+    }),
+    'Unable to save this purchase',
+    { draftPreserved: true }
+  );
+}
+
+export async function updateConsumablePurchase(purchaseHistoryId, expectedUpdatedAt, record) {
+  if (
+    !purchaseHistoryId
+    || !expectedUpdatedAt
+    || record == null
+    || typeof record !== 'object'
+    || Array.isArray(record)
+  ) {
+    throw new Error('The source record update request is invalid.');
+  }
+
+  return executeInventoryMutation(
+    supabase.rpc('update_consumable_purchase_v1', {
+      p_purchase_history_id: purchaseHistoryId,
+      p_expected_updated_at: expectedUpdatedAt,
+      p_record: record,
+    }),
+    'Unable to update this source record',
+    { draftPreserved: true }
+  );
+}
+
+export async function deleteConsumablePurchase(purchaseHistoryId, expectedUpdatedAt) {
+  if (!purchaseHistoryId || !expectedUpdatedAt) {
+    throw new Error('The source record deletion request is invalid.');
+  }
+
+  return executeInventoryMutation(
+    supabase.rpc('delete_consumable_purchase_v1', {
+      p_purchase_history_id: purchaseHistoryId,
+      p_expected_updated_at: expectedUpdatedAt,
+    }),
+    'Unable to delete this source record'
+  );
 }
 
 // The equipment record view carries the same rollup, so the cached copy has to
@@ -456,20 +568,38 @@ function inventoryMutationError(action, error, { draftPreserved = false } = {}) 
     const guidance = draftPreserved ? 'Your draft is still here. Try again.' : 'Try again.';
     message = `${action} timed out. ${guidance}`;
   } else {
-    const messages = {
-      'PT409': 'This item changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
-      '40001': 'This item changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
-      '42501': 'Your account no longer has permission to change inventory items.',
-      'P0002': 'This item is no longer in the active inventory.',
-      '23503': 'One of the selected related items is no longer available.',
-      '23505': 'One of the selected accessories is assigned to different equipment.',
-      '55000': 'This item is already archived and cannot be changed.',
-    };
-    // 22023 is only raised by our own write functions, and the text they raise
-    // names the rule that was broken. Anything else gets the generic message.
-    message = error?.code === '22023' && typeof error.message === 'string' && error.message.trim()
-      ? error.message
-      : messages[error?.code] ?? `${action}. Check the values and try again.`;
+    const detail = String(error?.message ?? error?.details ?? '');
+    if (/document line has already been recorded/i.test(detail)) {
+      message = 'This document line is already recorded for this consumable.';
+    } else {
+      const sourceRecordMutation = /source record/i.test(action);
+      const sourceConflictMessage = draftPreserved
+        ? 'This source record changed after you opened it. Your draft is still here. Reload the records before saving again.'
+        : 'This source record changed after you opened it. Reload the records and try again.';
+      const sourceSerializationMessage = draftPreserved
+        ? 'This source record changed while it was being saved. Your draft is still here. Reload the records and try again.'
+        : 'This source record changed while it was being deleted. Reload the records and try again.';
+      const messages = {
+        'PT409': sourceRecordMutation
+          ? sourceConflictMessage
+          : 'This item changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
+        '40001': sourceRecordMutation
+          ? sourceSerializationMessage
+          : 'This item changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
+        '42501': 'Your account no longer has permission to change inventory items.',
+        'P0002': sourceRecordMutation
+          ? 'This source record is no longer available.'
+          : 'This item is no longer in the active inventory.',
+        '23503': 'One of the selected related items is no longer available.',
+        '23505': 'One of the selected accessories is assigned to different equipment.',
+        '55000': 'This item is already archived and cannot be changed.',
+      };
+      // 22023 is only raised by our own write functions, and the text they raise
+      // names the rule that was broken. Anything else gets the generic message.
+      message = error?.code === '22023' && typeof error.message === 'string' && error.message.trim()
+        ? error.message
+        : messages[error?.code] ?? `${action}. Check the values and try again.`;
+    }
   }
   const mutationError = new Error(message);
   mutationError.name = 'InventoryMutationError';

@@ -1630,7 +1630,7 @@ input {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 .record-masthead {
@@ -1660,35 +1660,102 @@ input {
   gap: 18px;
 }
 
-.record-keyfacts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, auto));
-  align-content: end;
-  gap: 14px 40px;
-  margin: 0;
-  padding: 0;
+/* The photo is the tallest item in the masthead, so the copy centres against
+   it instead of sitting on the bottom edge the row is aligned to. */
+.record-masthead-copy {
+  align-self: center;
 }
 
-.record-keyfact {
+.record-photo {
   display: flex;
+  flex: none;
   flex-direction: column;
-  gap: 3px;
+  gap: 10px;
+  width: 240px;
+  margin: 0;
 }
 
-.record-keyfact-label {
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+/* The stored image is square, so the frame never crops its fitted foreground
+   or changes shape while a signed URL resolves. */
+.record-photo-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.record-photo-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.record-photo-empty {
+  margin: 0;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
   color: var(--color-text-muted);
 }
 
-.record-keyfact-value {
-  margin: 0;
-  font-size: 0.95rem;
+.record-photo-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.record-photo-action {
+  display: inline-flex;
+  min-width: 0;
+  height: 40px;
+  min-height: 40px;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 7px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  appearance: none;
+  font: inherit;
+  font-size: 0.8rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1;
+  text-align: center;
   color: var(--color-text);
+  cursor: pointer;
+}
+
+.record-photo-action:hover {
+  background: var(--color-surface-raised);
+}
+
+/* Rust on the border rather than on the label: as text it lands at 3.9:1 in
+   light and 3.6:1 in dark, short of the 4.5:1 AA needs at this size. */
+.record-photo-remove {
+  border-color: var(--color-secondary-rust);
+}
+
+/* Clipped rather than hidden: display:none would take the input out of the
+   tab order, leaving its label reachable only by pointer. */
+.record-photo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.record-photo-input:focus-visible + .record-photo-action,
+.record-photo-action:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
 }
 
 .record-summary-line .status-badge {
@@ -2004,6 +2071,40 @@ input {
   border: 0;
 }
 
+.relationship-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 7px 12px;
+  margin-bottom: 8px;
+}
+
+.relationship-search-label {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.relationship-search {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.86rem;
+}
+
+.relationship-result-status {
+  margin: 0 0 10px;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
 .relationship-options {
   display: grid;
   max-height: 260px;
@@ -2016,7 +2117,7 @@ input {
 
 .relationship-option {
   display: grid;
-  min-height: 48px;
+  min-height: 72px;
   grid-template-columns: 20px minmax(0, 1fr);
   align-content: center;
   align-items: center;
@@ -2028,6 +2129,17 @@ input {
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.12s ease;
+}
+
+.relationship-option[hidden],
+.relationship-no-matches[hidden] {
+  display: none;
+}
+
+.relationship-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .relationship-option:nth-child(odd) {
@@ -2273,11 +2385,12 @@ input {
 }
 
 .service-entry-summary {
-  display: flex;
+  display: grid;
+  grid-template-columns: 112px minmax(150px, 0.75fr) minmax(0, 1fr) auto 12px;
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 11px 6px;
+  padding: 11px 0;
   border: 0;
   border-radius: 4px;
   background: none;
@@ -2304,7 +2417,6 @@ input {
 /* Truncates rather than wraps: a long vendor name must not cost the row its
    single-line height, which is the whole point of the collapsed view. */
 .service-entry-who {
-  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--color-text-muted);
@@ -2316,7 +2428,6 @@ input {
 .service-entry-chevron {
   width: 7px;
   height: 7px;
-  margin-left: auto;
   border-right: 2px solid var(--color-text-muted);
   border-bottom: 2px solid var(--color-text-muted);
   transform: rotate(45deg) translateY(-2px);
@@ -2328,7 +2439,200 @@ input {
 }
 
 .service-entry-detail {
-  padding: 2px 6px 18px;
+  padding: 2px 0 18px;
+}
+
+.purchase-history {
+  margin-top: 32px;
+  border-top: 2px solid var(--color-primary);
+}
+
+.purchase-history-toggle {
+  display: grid;
+  width: 100%;
+  min-height: 62px;
+  grid-template-columns: minmax(0, 1fr) auto 12px;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.purchase-history-toggle:hover {
+  color: var(--color-link);
+}
+
+.purchase-history-toggle:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 3px;
+}
+
+.purchase-history-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+.purchase-history-summary {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.purchase-history-chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 120ms ease;
+}
+
+.purchase-history-toggle[aria-expanded='true'] .purchase-history-chevron {
+  transform: rotate(225deg) translateY(-2px);
+}
+
+.purchase-history-panel {
+  padding: 0 0 22px;
+}
+
+.purchase-history-actions {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 48px;
+  align-items: center;
+  border-top: 1px solid var(--color-border);
+}
+
+.purchase-form {
+  margin-bottom: 24px;
+  padding: 20px 0 24px;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.purchase-total-help {
+  margin: 7px 12px 0;
+}
+
+.purchase-form-details {
+  margin-top: 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+.purchase-form-details > summary {
+  min-height: 44px;
+  padding: 13px 2px;
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.purchase-form-details > summary:hover {
+  color: var(--color-link);
+}
+
+.purchase-form-details > summary:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 3px;
+}
+
+.purchase-form-detail-fields {
+  padding-top: 4px;
+}
+
+.purchase-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+}
+
+.purchase-table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.purchase-table caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.purchase-table th,
+.purchase-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.purchase-table th {
+  background: var(--color-primary);
+  color: #FFFFFF;
+  font-size: 0.68rem;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.purchase-table tbody tr:hover {
+  background: var(--color-surface);
+}
+
+.purchase-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.purchase-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.purchase-row-action {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.purchase-row-action:hover {
+  text-decoration-thickness: 2px;
+}
+
+.purchase-row-action:focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 3px;
+}
+
+.purchase-row-action:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.purchase-history-more {
+  margin-top: 14px;
 }
 
 .downtime-input {
@@ -2351,6 +2655,7 @@ input {
 .related-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, 150px);
+  grid-auto-rows: 1fr;
   justify-content: start;
   gap: 12px;
 }
@@ -2358,6 +2663,7 @@ input {
 .related-tile {
   display: flex;
   flex-direction: column;
+  height: 100%;
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -2383,14 +2689,21 @@ input {
   opacity: 0.6;
 }
 
-/* Fixed aspect keeps every tile the same height whether or not a photo lands later. */
+/* Fixed aspect keeps every tile stable while its private signed URL resolves. */
 .related-thumb {
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  aspect-ratio: 1;
   background: color-mix(in srgb, var(--color-border) 42%, transparent);
   color: var(--color-text-muted);
+}
+
+.related-thumb-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .related-thumb svg {
@@ -2401,17 +2714,22 @@ input {
 .related-tile-info {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   align-items: flex-start;
   gap: 6px;
   padding: 10px 12px 12px;
 }
 
 .related-tile-name {
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--color-text);
   font-size: 0.84rem;
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .toast {
@@ -2802,9 +3120,17 @@ input {
   }
 
   .record-photo {
-    width: 100%;
-    height: 180px;
-    margin-top: 24px;
+    width: min(72vw, 260px);
+    margin: 24px auto 0;
+  }
+
+  .record-photo-action {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .related-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .record-layout {
@@ -2813,6 +3139,15 @@ input {
 
   .relationship-options {
     display: block;
+  }
+
+  .relationship-tools {
+    grid-template-columns: 1fr;
+  }
+
+  .relationship-result-status {
+    margin: 0;
+    white-space: normal;
   }
 
   .editor-field + .editor-field {
@@ -2834,6 +3169,54 @@ input {
 
   .relationship-option:nth-child(odd) {
     border-right: 0;
+  }
+
+  .service-entry-summary {
+    grid-template-columns: minmax(92px, auto) minmax(0, 1fr) 12px;
+    gap: 5px 10px;
+  }
+
+  .service-entry-date {
+    grid-column: 1;
+  }
+
+  .service-entry-type {
+    grid-column: 2;
+  }
+
+  .service-entry-who {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  .service-entry-summary .status-badge {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .service-entry-chevron {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+
+  .purchase-history-toggle {
+    grid-template-columns: minmax(0, 1fr) 12px;
+    gap: 4px 10px;
+  }
+
+  .purchase-history-summary {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .purchase-history-chevron {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .purchase-form {
+    padding: 18px 0 22px;
   }
 
   .editor-footer {

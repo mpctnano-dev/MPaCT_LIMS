@@ -245,12 +245,6 @@ export const CATEGORY_SCHEMAS = Object.freeze({
     statusPath: 'status',
     photoPath: 'equipment_photo',
     locationPath: 'current_physical_location',
-    keyFacts: [
-      field('Asset tag', 'asset_tag', 'id'),
-      field('Type', 'equipment_type'),
-      field('Location', 'current_physical_location'),
-      field('Owner', 'current_owner_name'),
-    ],
     columns: [
       column('Equipment', 'equipment_name', 'text', true),
       column('Asset tag', 'asset_tag', 'id'),
@@ -269,12 +263,6 @@ export const CATEGORY_SCHEMAS = Object.freeze({
     statusPath: 'status',
     photoPath: 'accessory_photo',
     locationPath: 'current_physical_location',
-    keyFacts: [
-      field('Asset tag', 'asset_tag', 'id'),
-      field('Equipment', 'equipment_name'),
-      field('Location', 'current_physical_location'),
-      field('Quantity', 'quantity_on_hand', 'number'),
-    ],
     columns: [
       column('Accessory', 'accessory_name', 'text', true),
       column('Asset tag', 'asset_tag', 'id'),
@@ -293,12 +281,6 @@ export const CATEGORY_SCHEMAS = Object.freeze({
     statusPath: 'status',
     photoPath: 'consumable_photo',
     locationPath: 'storage_location',
-    keyFacts: [
-      field('Type', 'consumable_type'),
-      field('Quantity', 'quantity_on_hand', 'number'),
-      field('Storage', 'storage_location'),
-      field('Expiry', 'expiry_date', 'date'),
-    ],
     columns: [
       column('Consumable', 'name', 'text', true),
       column('Type', 'consumable_type'),
@@ -375,7 +357,26 @@ export function filterRecords(records, { query = '', location = '', status = '' 
   return records.filter((record) => {
     if (location && String(readPath(record, schema.locationPath) ?? '') !== location) return false;
     if (status && String(readPath(record, schema.statusPath) ?? '') !== status) return false;
-    if (query && !JSON.stringify(record).toLocaleLowerCase().includes(query)) return false;
+    if (query && !recordSearchText(record).includes(query)) return false;
     return true;
   });
+}
+
+function recordSearchText(record) {
+  const values = [];
+  collectSearchValues(record, values);
+  return values.join(' ').toLocaleLowerCase();
+}
+
+function collectSearchValues(value, values) {
+  if (value == null) return;
+  if (Array.isArray(value)) {
+    value.forEach((item) => collectSearchValues(item, values));
+    return;
+  }
+  if (typeof value === 'object') {
+    Object.values(value).forEach((item) => collectSearchValues(item, values));
+    return;
+  }
+  values.push(String(value));
 }
