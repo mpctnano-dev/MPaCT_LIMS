@@ -12,3 +12,4 @@ Thumbs.db
 secrets/
 /mail/PHPMailer/
 /mail/secret.txt
+/mail/config.php
