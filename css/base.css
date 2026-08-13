@@ -1,13 +1,10 @@
-/* Reset + typography + layout primitives shared by every page.
-   Kept deliberately small. Page-specific layout belongs in
-   inventory.css, not here. */
 *, *::before, *::after {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  font-family: Arial, Helvetica, sans-serif; /* Univers is not web-safe; Arial is the brand guide fallback */
+  font-family: var(--font-sans);
   background: var(--color-bg);
   color: var(--color-text);
 }
@@ -20,10 +17,14 @@ button {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-th:focus-visible,
-.item-table tbody tr:focus-visible {
+textarea:focus-visible {
   outline: 2px solid var(--color-secondary-blue);
   outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .btn {
@@ -38,13 +39,6 @@ th:focus-visible,
   background: var(--color-primary);
   color: #FFFFFF;
   border-color: var(--color-primary);
-}
-
-.btn-icon {
-  padding: var(--space-xs) var(--space-sm);
-  background: transparent;
-  border: none;
-  font-size: 1.2rem;
 }
 
 label {

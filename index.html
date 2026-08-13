@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>NAU | MPaCT Lab Inventory</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inventory.css">
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand-lockup" href="#inventory-app" aria-label="NAU MPaCT lab inventory home">
+      <img class="brand-logo" src="assets/brand/nau-horizontal-wordmark.png" alt="Northern Arizona University" width="678" height="120">
+      <span class="brand-product">MPaCT Lab Inventory</span>
+    </a>
+    <div class="header-actions">
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to dark theme">
+        <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path class="theme-icon-moon" d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 8.5 8.5 0 1 0 20.4 15.2Z"></path>
+          <g class="theme-icon-sun">
+            <circle cx="12" cy="12" r="3.5"></circle>
+            <path d="M12 2V4M12 20V22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12H4M20 12H22M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9"></path>
+          </g>
+        </svg>
+      </button>
+      <div id="account-menu" class="account-menu">
+        <button id="account-button" class="account-button" type="button" aria-label="Open account menu" aria-expanded="false" aria-controls="account-popover" hidden>
+          <svg class="account-user-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.25"></circle>
+            <path d="M5.75 19c.75-3.35 2.85-5 6.25-5s5.5 1.65 6.25 5"></path>
+          </svg>
+          <span id="account-avatar" hidden aria-hidden="true">?</span>
+          <span id="account-presence" class="account-presence" data-availability="free" aria-hidden="true"></span>
+        </button>
+        <section id="account-popover" class="account-popover" aria-label="Account" hidden>
+          <div class="account-identity">
+            <span class="account-avatar-wrap">
+              <span id="account-avatar-large" class="account-avatar-large" aria-hidden="true">?</span>
+              <span id="account-presence-large" class="account-presence account-presence-large" data-availability="free" aria-hidden="true"></span>
+            </span>
+            <div>
+              <strong id="account-display-name"></strong>
+              <span id="account-email"></span>
+              <span id="account-role"></span>
+            </div>
+          </div>
+
+          <div id="account-availability-field" class="filter-field account-availability-field">
+            <label for="availability-select">Availability</label>
+            <select id="availability-select" aria-describedby="availability-status">
+              <option value="free">Free</option>
+              <option value="busy">Busy</option>
+              <option value="away">Away</option>
+            </select>
+            <p id="availability-status" class="account-status" role="status" aria-live="polite" hidden></p>
+          </div>
+
+          <nav class="account-nav" aria-label="Account navigation">
+            <a class="account-action" href="account.html">Profile</a>
+            <a id="open-access-admin" class="account-action" href="account.html#access" hidden>Access management</a>
+            <button id="sign-out-btn" class="account-action" type="button">Sign out</button>
+          </nav>
+        </section>
+      </div>
+    </div>
+  </header>
+
+  <main id="auth-screen" class="auth-screen">
+    <div class="auth-layout">
+      <section class="auth-context" aria-labelledby="auth-heading">
+        <p class="auth-university">Northern Arizona University</p>
+        <h1 id="auth-heading">MPaCT lab inventory</h1>
+        <p class="auth-context-copy">Shared inventory for laboratory equipment, accessories, and consumables.</p>
+        <p class="auth-access-note">Authorized staff access</p>
+      </section>
+      <form id="sign-in-form" class="auth-form">
+        <p class="auth-eyebrow">Secure access</p>
+        <h2>Sign in</h2>
+        <p class="auth-copy">Use your authorized MPaCT account to continue.</p>
+        <div class="auth-field">
+          <label for="sign-in-email">Email</label>
+          <input id="sign-in-email" name="email" type="email" autocomplete="username" required>
+        </div>
+        <div class="auth-field">
+          <label for="sign-in-password">Password</label>
+          <input id="sign-in-password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn-primary auth-submit" type="submit">Sign in</button>
+        <p id="sign-in-error" class="form-error" role="alert" hidden></p>
+      </form>
+    </div>
+  </main>
+
+  <main id="inventory-app" class="inventory-app" hidden>
+    <section class="workspace-heading" aria-labelledby="workspace-title">
+      <div>
+        <p class="workspace-kicker">MPaCT laboratory operations</p>
+        <h1 id="workspace-title">MPaCT inventory</h1>
+      </div>
+      <p id="workspace-summary" class="workspace-summary" aria-live="polite">Loading inventory.</p>
+    </section>
+
+    <section class="ledger" aria-labelledby="category-heading">
+      <div class="inventory-controls">
+        <nav class="category-tabs" role="tablist" aria-label="Inventory category">
+          <button type="button" class="category-tab active" role="tab" id="tab-equipment" aria-selected="true" data-category="equipment">
+            <span>Equipment</span><span class="tab-count" data-count="equipment">0</span>
+          </button>
+          <button type="button" class="category-tab" role="tab" id="tab-accessory" aria-selected="false" data-category="accessory">
+            <span>Accessories</span><span class="tab-count" data-count="accessory">0</span>
+          </button>
+          <button type="button" class="category-tab" role="tab" id="tab-consumable" aria-selected="false" data-category="consumable">
+            <span>Consumables</span><span class="tab-count" data-count="consumable">0</span>
+          </button>
+        </nav>
+
+        <header class="ledger-toolbar">
+          <div class="ledger-heading">
+            <p class="ledger-label">Current inventory</p>
+            <h2 id="category-heading">Equipment</h2>
+          </div>
+          <div class="ledger-controls">
+            <div class="search-control">
+              <label for="inventory-search">Search inventory</label>
+              <input id="inventory-search" type="search" autocomplete="off" placeholder="Name, status, location, ID">
+            </div>
+            <div class="filter-cluster">
+              <button id="filter-toggle" class="filter-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="filter-popover">
+                <svg class="filter-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 5h18M6 12h12M10 19h4"></path>
+                </svg>
+                <span>Filters</span>
+                <span id="filter-count" class="filter-count" aria-hidden="true" hidden>0</span>
+              </button>
+              <div id="filter-popover" class="filter-popover" role="group" aria-label="Filter inventory" hidden>
+                <div class="filter-field">
+                  <label for="filter-location">Location</label>
+                  <select id="filter-location">
+                    <option value="">All locations</option>
+                  </select>
+                </div>
+                <div class="filter-field">
+                  <label for="filter-status">Availability</label>
+                  <select id="filter-status">
+                    <option value="">All availability</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="ledger-actions">
+              <button id="refresh-inventory" class="btn btn-secondary" type="button" aria-label="Refresh inventory" title="Refresh inventory">Refresh</button>
+              <button id="add-record" class="btn btn-primary" type="button" hidden></button>
+            </div>
+          </div>
+        </header>
+      </div>
+
+      <div id="active-filters" class="active-filters" aria-label="Active filters" hidden></div>
+
+      <div id="workspace-error" class="workspace-message error" role="alert" hidden></div>
+      <div id="workspace-loading" class="workspace-message">Loading inventory.</div>
+      <div class="result-summary">
+        <p id="result-count" class="result-count" role="status" hidden></p>
+      </div>
+      <div id="record-list" class="record-list" role="list" aria-label="Inventory items" hidden></div>
+    </section>
+  </main>
+
+  <dialog id="record-dialog" class="record-dialog" aria-labelledby="record-title">
+    <div class="record-shell">
+      <header class="record-toolbar">
+        <button id="record-back" class="record-back" type="button" aria-label="Back">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </button>
+        <p id="record-context">Inventory details</p>
+        <button id="record-close" class="record-close" type="button" aria-label="Close details">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </header>
+      <div id="record-content" class="record-content"></div>
+    </div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <form id="confirm-form" class="confirm-panel" method="dialog">
+      <p class="confirm-label">Please confirm</p>
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-message"></p>
+      <div class="confirm-actions">
+        <button id="confirm-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="confirm-submit" class="btn btn-danger" type="submit"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="js/inventory.js"></script>
+</body>
+</html>

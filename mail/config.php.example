@@ -1,0 +1,37 @@
+<?php
+declare(strict_types=1);
+
+const SITE_URL = 'https://example.com/lims/';
+const SMTP_HOST = 'smtp.example.com';
+const SMTP_PORT = 25;
+const SENDER_EMAIL = 'noreply@example.com';
+const SENDER_NAME  = 'MPaCT Lab Inventory';
+
+function phpMailerSourcePath(): string
+{
+    $sharedPath = dirname(__DIR__, 2) . '/PHPMailer/src';
+    if (is_dir($sharedPath)) {
+        return $sharedPath;
+    }
+    return __DIR__ . '/PHPMailer/src';
+}
+
+function inviteSecretFilePath(): string
+{
+    return dirname(__DIR__, 3) . '/.nano-private/lims-invite-secret';
+}
+
+function inviteSharedSecret(): string
+{
+    $environmentSecret = trim((string) getenv('INVITE_MAIL_SECRET'));
+    if (strlen($environmentSecret) >= 32) {
+        return $environmentSecret;
+    }
+
+    $path = inviteSecretFilePath();
+    if (!is_readable($path)) {
+        return '';
+    }
+    $secret = trim((string) file_get_contents($path));
+    return strlen($secret) >= 32 ? $secret : '';
+}
