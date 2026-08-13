@@ -11,8 +11,8 @@ import {
   renderFieldValue,
   slug,
 } from './record-fields.js';
-import { attachServiceHistory } from './service-history.js?v=20260730-source-records-8';
-import { attachPurchaseHistory } from './purchase-history.js?v=20260730-source-records-8';
+import { attachServiceHistory } from './service-history.js';
+import { attachPurchaseHistory } from './purchase-history.js';
 import {
   archiveInventoryRecord,
   getRecord,
@@ -28,16 +28,16 @@ import {
   subscribeToAuthChanges,
   updateOwnProfile,
   uploadRecordPhoto,
-} from './storage.js?v=20260730-source-records-8';
+} from './storage.js';
 import {
   PHOTO_ACCEPT_ATTRIBUTE,
   compressRecordPhoto,
-} from './record-photo.js?v=20260729-photo-ui-4';
+} from './record-photo.js';
 import {
   buildInventoryPatch,
   fieldValueForInput,
   getEditorSections,
-} from './inventory-editor.js?v=20260729-photo-ui-4';
+} from './inventory-editor.js';
 import { recordId } from './workspace-contract.js';
 import {
   availabilityLabel,
@@ -54,7 +54,7 @@ import {
   readPath,
   filterRecords,
   distinctValues,
-} from './workspace-schema.js?v=20260729-search-state-7';
+} from './workspace-schema.js';
 
 const customTypeMap = Object.freeze({
   boolean: 'boolean',

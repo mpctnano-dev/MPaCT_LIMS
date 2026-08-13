@@ -4,13 +4,13 @@ import {
   loadConsumablePurchaseHistory,
   saveConsumablePurchase,
   updateConsumablePurchase,
-} from './storage.js?v=20260730-source-records-8';
+} from './storage.js';
 import { element } from './record-fields.js';
 import {
   PURCHASE_FIELDS,
   PURCHASE_SOURCE_TYPES,
   buildConsumablePurchasePatch,
-} from './purchase-history-model.js?v=20260729-procurement-history-6';
+} from './purchase-history-model.js';
 
 const purchaseSourceLabels = new Map(
   PURCHASE_SOURCE_TYPES.map((option) => [option.value, option.label])
