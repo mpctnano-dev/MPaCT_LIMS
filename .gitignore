@@ -1,23 +1,15 @@
-# Supabase local artifacts
-supabase/.temp/
-supabase/.branches/
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
 
 # Environment and secrets
 .env
 .env.*
-!.env.example
 *.pem
 *.key
 secrets/
-mail/
-
-# OS and editor artifacts
-.DS_Store
-Thumbs.db
-.vscode/
-!.vscode/settings.recommended.json
-.idea/
-*.swp
-
-# Temporary files
-_doc_extract.txt
+/mail/PHPMailer/
+/mail/secret.txt
+/mail/config.php
