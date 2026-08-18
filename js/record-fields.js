@@ -149,10 +149,24 @@ export function createStatusBadge(status) {
 
 function statusTone(status) {
   const normalized = String(status).toLocaleLowerCase();
-  if (normalized.includes('operational') || normalized.includes('available')) return 'positive';
+  if (
+    normalized.includes('operational')
+    || normalized.includes('available')
+    || normalized === 'active'
+    || normalized === 'approved'
+  ) return 'positive';
   if (normalized.includes('in use')) return 'active';
-  if (normalized.includes('ordered') || normalized.includes('procurement')) return 'pending';
-  if (normalized.includes('low') || normalized.includes('out') || normalized.includes('stored')) return 'attention';
+  if (
+    normalized.includes('ordered')
+    || normalized.includes('procurement')
+    || normalized === 'under review'
+  ) return 'pending';
+  if (
+    normalized.includes('low')
+    || normalized.includes('out')
+    || normalized.includes('stored')
+    || normalized === 'denied'
+  ) return 'attention';
   return 'neutral';
 }
 

@@ -13,3 +13,6 @@ secrets/
 /mail/PHPMailer/
 /mail/secret.txt
 /mail/config.php
+
+/supabase/.branches/
+/supabase/.temp/

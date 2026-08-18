@@ -25,6 +25,7 @@ const accessSection = document.getElementById('access');
 const accessNavLink = document.getElementById('access-nav-link');
 const pageTitle = document.getElementById('account-page-title');
 const pageSummary = document.getElementById('account-page-summary');
+const appointmentManagerLink = document.getElementById('appointment-manager-link');
 const errorTitle = document.getElementById('account-error-title');
 const sectionLinks = [...document.querySelectorAll('[data-section-link]')];
 
@@ -192,6 +193,7 @@ try {
 
       const canManageAccess = workspace.capabilities.accessManage === true;
       if (accessNavLink) accessNavLink.hidden = !canManageAccess;
+      if (appointmentManagerLink) appointmentManagerLink.hidden = workspace.profile.role !== 'admin';
 
       await syncSectionFromHash();
       window.addEventListener('hashchange', () => {

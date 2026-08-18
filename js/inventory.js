@@ -102,6 +102,7 @@ const accountAvailabilityField = document.getElementById('account-availability-f
 const availabilitySelect = document.getElementById('availability-select');
 const availabilityStatus = document.getElementById('availability-status');
 const openAccessAdmin = document.getElementById('open-access-admin');
+const openAppointmentManager = document.getElementById('open-appointment-manager');
 const themeToggle = document.getElementById('theme-toggle');
 const workspaceLoading = document.getElementById('workspace-loading');
 const workspaceError = document.getElementById('workspace-error');
@@ -109,6 +110,7 @@ const workspaceSummary = document.getElementById('workspace-summary');
 const categoryHeading = document.getElementById('category-heading');
 const searchInput = document.getElementById('inventory-search');
 const locationFilter = document.getElementById('filter-location');
+const locationFilterLabel = document.querySelector('label[for="filter-location"]');
 const statusFilter = document.getElementById('filter-status');
 const filterToggle = document.getElementById('filter-toggle');
 const filterPopover = document.getElementById('filter-popover');
@@ -408,6 +410,8 @@ function switchCategory(category) {
 function syncFilterOptions() {
   const schema = getCategorySchema(state.category);
   const records = getRecords(state.category);
+  locationFilterLabel.textContent = schema.locationFilterLabel ?? 'Location';
+  locationFilter.options[0].textContent = schema.locationFilterAllLabel ?? 'All locations';
   fillFilterSelect(locationFilter, distinctValues(records, schema.locationPath), state.filters.location);
   fillFilterSelect(statusFilter, distinctValues(records, schema.statusPath), state.filters.status);
 }
@@ -520,7 +524,14 @@ function syncFilterActiveState() {
 
 function renderActiveFilters() {
   const chips = [];
-  if (state.filters.location) chips.push(['location', 'Location', state.filters.location, locationFilter]);
+  if (state.filters.location) {
+    chips.push([
+      'location',
+      getCategorySchema(state.category).locationFilterLabel ?? 'Location',
+      state.filters.location,
+      locationFilter,
+    ]);
+  }
   if (state.filters.status) chips.push(['status', 'Availability', state.filters.status, statusFilter]);
 
   if (chips.length === 0) {
@@ -700,6 +711,11 @@ function renderRecord(category, record) {
       record.accessories,
       { editorSectionDefinition: accessoryEditor, category, record }
     ));
+    sectionNodes.push(createRelationshipSection(
+      'Linked software',
+      'software',
+      record.software
+    ));
   } else if (category === 'consumable') {
     attachPurchaseHistory(
       sectionNodes.find((node) => node.dataset.sectionTitle === 'Cost and sourcing'),
@@ -712,11 +728,20 @@ function renderRecord(category, record) {
       record.equipment,
       { editorSectionDefinition: equipmentEditor, category, record }
     ));
-  } else if (record.equipment_id != null) {
-    sectionNodes.push(createRelationshipSection('Linked equipment', 'equipment', [{
-      equipment_id: record.equipment_id,
-      equipment_name: record.equipment_name,
-    }]));
+  } else if (category === 'accessory') {
+    if (record.equipment_id != null) {
+      sectionNodes.push(createRelationshipSection('Linked equipment', 'equipment', [{
+        equipment_id: record.equipment_id,
+        equipment_name: record.equipment_name,
+      }]));
+    }
+  } else if (category === 'software') {
+    sectionNodes.push(createRelationshipSection(
+      'Linked equipment',
+      'equipment',
+      record.equipment,
+      { editorSectionDefinition: equipmentEditor, category, record }
+    ));
   }
 
   if (getWorkspace().capabilities.inventoryWrite) {
@@ -755,14 +780,16 @@ function createRecordHeader(category, record, schema) {
   copy.append(title);
 
   const status = readPath(record, schema.statusPath);
-  if (hasValue(status)) {
+  const approval = schema.approvalPath ? readPath(record, schema.approvalPath) : null;
+  if (hasValue(status) || hasValue(approval)) {
     const summary = element('div', 'record-summary-line');
-    summary.append(createStatusBadge(status));
+    if (hasValue(status)) summary.append(createStatusBadge(status));
+    if (hasValue(approval)) summary.append(createStatusBadge(approval));
     copy.append(summary);
   }
   header.append(copy);
 
-  header.append(createRecordPhoto(category, record, schema));
+  if (schema.photoPath) header.append(createRecordPhoto(category, record, schema));
   return header;
 }
 
@@ -922,7 +949,7 @@ function renderCreateRecord(category) {
   title.id = 'record-title';
   copy.append(title);
   masthead.append(copy);
-  masthead.append(createPendingRecordPhoto(category, schema));
+  if (schema.photoPath) masthead.append(createPendingRecordPhoto(category, schema));
   form.append(masthead);
 
   const sectionNodes = state.editorSections.map((section, index) => (
@@ -1810,7 +1837,7 @@ function createRelationshipSection(
     const id = recordId(targetCategory, related);
     const fullRecord = getRecord(targetCategory, id);
     const schema = getCategorySchema(targetCategory);
-    const name = displayText(readPath(related, schema.namePath), `${schema.singular} ${id}`);
+    const name = displayText(readPath(fullRecord ?? related, schema.namePath), `${schema.singular} ${id}`);
 
     const tile = element('button', 'related-tile');
     tile.type = 'button';
@@ -1832,6 +1859,10 @@ function createRelationshipSection(
 function createRelatedThumb(record, schema) {
   const thumb = element('span', 'related-thumb');
   thumb.setAttribute('aria-hidden', 'true');
+  if (!schema.photoPath) {
+    thumb.append(createThumbPlaceholder());
+    return thumb;
+  }
   const path = readPath(record, schema.photoPath);
   if (!path) {
     thumb.append(createThumbPlaceholder());
@@ -1981,6 +2012,9 @@ function syncAccountIdentity() {
 
   if (openAccessAdmin) {
     openAccessAdmin.hidden = getWorkspace()?.capabilities.accessManage !== true;
+  }
+  if (openAppointmentManager) {
+    openAppointmentManager.hidden = role !== 'admin';
   }
 }
 

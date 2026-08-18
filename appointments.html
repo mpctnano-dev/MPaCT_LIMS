@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>NAU | Equipment Reservation Request</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inventory.css">
+  <link rel="stylesheet" href="css/appointments.css">
+</head>
+<body>
+  <header class="app-header booking-header">
+    <a class="brand-lockup" href="appointments.html" aria-label="NAU MPaCT equipment reservations home">
+      <img class="brand-logo" src="assets/brand/nau-horizontal-wordmark.png" alt="Northern Arizona University" width="678" height="120">
+      <span class="brand-product">Equipment Reservations</span>
+    </a>
+    <div class="header-actions">
+      <a class="header-link" href="index.html">Lab inventory</a>
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to dark theme">
+        <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path class="theme-icon-moon" d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 8.5 8.5 0 1 0 20.4 15.2Z"></path>
+          <g class="theme-icon-sun">
+            <circle cx="12" cy="12" r="3.5"></circle>
+            <path d="M12 2V4M12 20V22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12H4M20 12H22M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9"></path>
+          </g>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="booking-intake-page">
+    <header class="booking-intake-heading">
+      <div>
+        <p class="workspace-kicker">MPaCT laboratory access</p>
+        <h1>Request equipment time</h1>
+      </div>
+    </header>
+
+    <p id="booking-page-status" class="workspace-message" role="status" aria-live="polite">Loading equipment.</p>
+
+    <div id="booking-workspace" class="booking-intake-workspace" hidden>
+      <aside class="booking-catalog" aria-labelledby="equipment-list-title">
+        <header class="booking-catalog-header">
+          <div>
+            <p class="section-label">Equipment</p>
+            <h2 id="equipment-list-title">Choose an instrument</h2>
+          </div>
+          <span id="equipment-result-count" class="result-count"></span>
+        </header>
+        <div class="booking-catalog-filters">
+          <label for="equipment-search">Search</label>
+          <input id="equipment-search" type="search" autocomplete="off" placeholder="Equipment name or ID">
+          <label for="equipment-category">Category</label>
+          <select id="equipment-category">
+            <option value="">All categories</option>
+          </select>
+        </div>
+        <div id="booking-equipment-list" class="booking-catalog-list" role="list"></div>
+      </aside>
+
+      <section class="booking-intake" aria-labelledby="booking-details-title">
+        <div id="booking-placeholder" class="booking-intake-empty">
+          <p class="section-label">Reservation request</p>
+          <h2 id="booking-details-title">Select available equipment to begin</h2>
+          <p>Choose an available instrument to see its schedule and request requirements.</p>
+        </div>
+
+        <form id="appointment-request-form" hidden>
+          <header class="booking-selection-header">
+            <div>
+              <p id="selected-equipment-meta" class="section-label"></p>
+              <h2 id="selected-equipment-name" tabindex="-1"></h2>
+              <p id="selected-equipment-warning" class="inline-warning" hidden></p>
+            </div>
+            <button id="change-equipment" class="btn btn-secondary" type="button">Change equipment</button>
+          </header>
+
+          <section class="intake-section" aria-labelledby="schedule-section-title">
+            <header class="intake-section-heading">
+              <span class="intake-section-number">1</span>
+              <div>
+                <h3 id="schedule-section-title">Scheduling preferences</h3>
+                <p>Select one or more consecutive 30-minute times. Only approved reservations block availability.</p>
+              </div>
+            </header>
+            <div class="schedule-date-row">
+              <button id="previous-date" class="date-step-button" type="button" aria-label="Previous day">‹</button>
+              <div class="form-field schedule-date-field">
+                <label for="booking-date">Preferred date</label>
+                <input id="booking-date" name="preferred_date" type="date" required>
+              </div>
+              <button id="next-date" class="date-step-button" type="button" aria-label="Next day">›</button>
+              <div class="form-field schedule-date-field">
+                <label for="alternative-date">Alternative date <span>Optional</span></label>
+                <input id="alternative-date" name="alternative_date" type="date">
+              </div>
+            </div>
+            <div id="booking-slots" class="booking-slot-grid" aria-label="Available appointment times"></div>
+            <div class="schedule-selection-summary">
+              <p id="selected-time-summary">Choose a time.</p>
+              <p id="slot-status" class="inline-status" role="status" aria-live="polite"></p>
+            </div>
+          </section>
+
+          <section class="intake-section" aria-labelledby="requester-section-title">
+            <header class="intake-section-heading">
+              <span class="intake-section-number">2</span>
+              <div>
+                <h3 id="requester-section-title">Requester and affiliation</h3>
+                <p>Provide contact and affiliation details for scheduling and the appropriate lab rate.</p>
+              </div>
+            </header>
+            <div class="intake-form-grid">
+              <div class="form-field">
+                <label for="requester-first-name">First name</label>
+                <input id="requester-first-name" name="first_name" type="text" autocomplete="given-name" maxlength="60" required>
+              </div>
+              <div class="form-field">
+                <label for="requester-last-name">Last name</label>
+                <input id="requester-last-name" name="last_name" type="text" autocomplete="family-name" maxlength="60" required>
+              </div>
+              <div class="form-field">
+                <label for="requester-email">Email</label>
+                <input id="requester-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+              </div>
+              <div class="form-field">
+                <label for="requester-phone">Phone <span>Optional</span></label>
+                <input id="requester-phone" name="phone" type="tel" autocomplete="tel" maxlength="30">
+              </div>
+              <div class="form-field">
+                <label for="requester-organization">Organization or affiliation</label>
+                <input id="requester-organization" name="organization" type="text" autocomplete="organization" maxlength="160" required>
+              </div>
+              <div class="form-field">
+                <label for="requester-type">User type</label>
+                <select id="requester-type" name="user_type" required>
+                  <option value="" selected disabled>Select user type</option>
+                  <option value="nau_student">NAU student</option>
+                  <option value="nau_faculty_staff">NAU faculty / staff</option>
+                  <option value="external_academic">External academic / researcher</option>
+                  <option value="industry">Industry / commercial</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="nau-affiliation-fields" class="conditional-fields" hidden>
+              <div class="intake-form-grid">
+                <div class="form-field">
+                  <label for="requester-nau-id">NAU ID</label>
+                  <input id="requester-nau-id" name="nau_id" type="text" maxlength="32">
+                </div>
+                <div class="form-field">
+                  <label for="requester-nau-email">NAU email</label>
+                  <input id="requester-nau-email" name="nau_email" type="email" maxlength="254" placeholder="name@nau.edu">
+                </div>
+                <div class="form-field">
+                  <label for="requester-department">Department</label>
+                  <input id="requester-department" name="department" type="text" maxlength="120">
+                </div>
+                <div class="form-field">
+                  <label for="requester-school">School or college</label>
+                  <select id="requester-school" name="school">
+                    <option value="" selected disabled>Select school</option>
+                    <option>Steve Sanghi College of Engineering</option>
+                    <option>College of Engineering, Informatics &amp; Applied Sciences</option>
+                    <option>College of the Environment, Forestry &amp; Natural Sciences</option>
+                    <option>W.A. Franke College of Business</option>
+                    <option>College of Education</option>
+                    <option>College of Arts &amp; Letters</option>
+                    <option>College of Social &amp; Behavioral Sciences</option>
+                    <option>College of Health &amp; Human Services</option>
+                    <option>Graduate College</option>
+                    <option>Other</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="billing-account">Speed chart or account <span>Optional</span></label>
+                  <input id="billing-account" name="billing_account" type="text" maxlength="80">
+                </div>
+                <div id="student-supervisor-field" class="form-field" hidden>
+                  <label for="requester-supervisor">Supervisor or PI</label>
+                  <input id="requester-supervisor" name="supervisor" type="text" maxlength="120">
+                </div>
+                <div id="staff-job-title-field" class="form-field" hidden>
+                  <label for="requester-job-title">Job title <span>Optional</span></label>
+                  <input id="requester-job-title" name="job_title" type="text" maxlength="120">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="instrument-request-fields" class="intake-section" aria-labelledby="technical-section-title">
+            <header class="intake-section-heading">
+              <span class="intake-section-number">3</span>
+              <div>
+                <h3 id="technical-section-title">Project and technical details</h3>
+                <p>Provide enough information for compatibility, safety, training, and staff-support review.</p>
+              </div>
+            </header>
+            <div class="intake-form-grid">
+              <div class="form-field form-field-wide">
+                <label for="sample-description">Sample or specimen description</label>
+                <textarea id="sample-description" name="sample_description" rows="3" maxlength="2000" required></textarea>
+              </div>
+              <div class="form-field form-field-wide">
+                <label for="request-purpose">Purpose of use</label>
+                <textarea id="request-purpose" name="purpose_of_use" rows="4" maxlength="1000" required></textarea>
+              </div>
+            </div>
+            <div id="technical-details" class="conditional-fields"></div>
+            <div class="intake-form-grid">
+              <div class="form-field">
+                <label for="training-needed">Training needed</label>
+                <select id="training-needed" name="training_needed">
+                  <option value="experienced">No, prior experience</option>
+                  <option value="first_time">Yes, first-time user</option>
+                  <option value="refresher">Yes, refresher</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="lab-assistance">Lab assistance</label>
+                <select id="lab-assistance" name="lab_assistance">
+                  <option value="self_service">Self-service</option>
+                  <option value="staff_assisted">Staff-assisted session</option>
+                  <option value="full_service">Full service, sample-in / data-out</option>
+                </select>
+              </div>
+              <div class="form-field form-field-wide">
+                <label for="special-requirements">Special requirements or notes <span>Optional</span></label>
+                <textarea id="special-requirements" name="special_requirements" rows="3" maxlength="3000"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <section id="course-request-fields" class="intake-section" aria-labelledby="course-section-title" hidden>
+            <header class="intake-section-heading">
+              <span class="intake-section-number">3</span>
+              <div>
+                <h3 id="course-section-title">Course request details</h3>
+                <p>Educational equipment requests are limited to NAU faculty and staff coordinating course use.</p>
+              </div>
+            </header>
+            <div class="intake-form-grid">
+              <div class="form-field">
+                <label for="course-number">Course number</label>
+                <input id="course-number" name="course_number" type="text" maxlength="40">
+              </div>
+              <div class="form-field">
+                <label for="course-name">Course name <span>Optional</span></label>
+                <input id="course-name" name="course_name" type="text" maxlength="160">
+              </div>
+              <div class="form-field">
+                <label for="instructor-name">Instructor name</label>
+                <input id="instructor-name" name="instructor_name" type="text" maxlength="120">
+              </div>
+              <div class="form-field">
+                <label for="instructor-email">Instructor email <span>Optional</span></label>
+                <input id="instructor-email" name="instructor_email" type="email" maxlength="254">
+              </div>
+              <div class="form-field">
+                <label for="group-size">Group or class size</label>
+                <input id="group-size" name="group_size" type="number" min="1" max="500" step="1">
+              </div>
+              <div class="form-field">
+                <label for="semester">Semester</label>
+                <input id="semester" name="semester" type="text" maxlength="40" placeholder="Fall 2026">
+              </div>
+              <div class="form-field form-field-wide">
+                <label for="class-use">Intended use and learning objectives</label>
+                <textarea id="class-use" name="class_use" rows="4" maxlength="2000"></textarea>
+              </div>
+              <div class="form-field">
+                <label for="sessions-needed">Number of sessions <span>Optional</span></label>
+                <input id="sessions-needed" name="sessions_needed" type="number" min="1" max="100" step="1">
+              </div>
+              <div class="form-field form-field-wide">
+                <label for="course-notes">Setup or scheduling notes <span>Optional</span></label>
+                <textarea id="course-notes" name="course_notes" rows="3" maxlength="2000"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <section class="intake-section intake-confirmation" aria-labelledby="confirmation-section-title">
+            <header class="intake-section-heading">
+              <span class="intake-section-number">4</span>
+              <div>
+                <h3 id="confirmation-section-title">Request acknowledgement</h3>
+                <p>Published rates are estimates. Consumables, setup, material, staff, and non-hourly charges may apply.</p>
+              </div>
+            </header>
+            <label class="acknowledgement-field" for="billing-acknowledgement">
+              <input id="billing-acknowledgement" name="billing_acknowledged" type="checkbox" required>
+              <span>I understand this is a request, not a confirmed reservation or binding quote. Lab manager approval is required.</span>
+            </label>
+          </section>
+
+          <footer class="booking-submit-bar">
+            <div>
+              <strong id="submit-equipment-summary">Equipment selected</strong>
+              <p id="request-status" class="inline-status" role="status" aria-live="polite"></p>
+            </div>
+            <button id="submit-request" class="btn btn-primary" type="submit" disabled>Submit reservation request</button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="js/appointments.js"></script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>NAU | Reservation Review</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inventory.css">
+  <link rel="stylesheet" href="css/appointments.css">
+</head>
+<body>
+  <header class="app-header booking-header">
+    <a class="brand-lockup" href="appointment-manager.html" aria-label="NAU MPaCT appointment manager home">
+      <img class="brand-logo" src="assets/brand/nau-horizontal-wordmark.png" alt="Northern Arizona University" width="678" height="120">
+      <span class="brand-product">Appointment Manager</span>
+    </a>
+    <div class="header-actions">
+      <a class="header-link" href="appointments.html">Booking page</a>
+      <a class="header-link" href="index.html">Inventory</a>
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to dark theme">
+        <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path class="theme-icon-moon" d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 8.5 8.5 0 1 0 20.4 15.2Z"></path>
+          <g class="theme-icon-sun"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2V4M12 20V22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12H4M20 12H22M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9"></path></g>
+        </svg>
+      </button>
+      <button id="manager-sign-out" class="account-sign-out" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M14 8l4 4-4 4M18 12H9"></path></svg><span>Sign out</span></button>
+    </div>
+  </header>
+
+  <nav class="manager-navigation" aria-label="Appointment manager">
+    <a href="appointment-manager.html" data-manager-view="requests">Requests</a>
+    <a href="appointment-calendar.html" data-manager-view="calendar">Calendar</a>
+  </nav>
+
+  <main id="manager-gate" class="manager-state-page"><p class="workspace-message">Checking administrator access.</p></main>
+  <main id="manager-error" class="manager-state-page" hidden>
+    <p class="workspace-kicker">Appointment manager</p><h1>Reservation request unavailable</h1>
+    <p id="manager-error-message" class="workspace-message error"></p><a class="btn btn-primary" href="appointment-manager.html">Back to requests</a>
+  </main>
+
+  <main id="manager-app" class="manager-page request-review-page" hidden>
+    <a class="request-back-link" href="appointment-manager.html">← Back to requests</a>
+    <header class="request-review-header">
+      <div>
+        <div class="request-heading-meta">
+          <span id="request-status-badge" class="appointment-status"></span>
+          <span id="request-priority-badge" class="priority-badge"></span>
+          <span id="request-reference" class="request-reference"></span>
+        </div>
+        <h1 id="request-equipment-name">Reservation request</h1>
+        <p id="request-schedule-summary"></p>
+      </div>
+      <a id="request-calendar-link" class="manager-view-link" href="appointment-calendar.html">View calendar</a>
+    </header>
+
+    <div id="request-conflict-warning" class="request-alert" role="alert" hidden></div>
+
+    <div class="request-review-layout">
+      <div class="request-record">
+        <section class="request-record-section" aria-labelledby="request-overview-title">
+          <header><p class="section-label">Intake</p><h2 id="request-overview-title">Request overview</h2></header>
+          <dl id="request-overview" class="request-detail-grid"></dl>
+        </section>
+        <section class="request-record-section" aria-labelledby="request-requester-title">
+          <header><p class="section-label">Contact and affiliation</p><h2 id="request-requester-title">Requester</h2></header>
+          <dl id="request-requester" class="request-detail-grid"></dl>
+        </section>
+        <section id="request-technical-section" class="request-record-section" aria-labelledby="request-technical-title">
+          <header><p class="section-label">Compatibility review</p><h2 id="request-technical-title">Project and technical details</h2></header>
+          <dl id="request-technical" class="request-detail-grid"></dl>
+        </section>
+        <section id="request-course-section" class="request-record-section" aria-labelledby="request-course-title" hidden>
+          <header><p class="section-label">Academic use</p><h2 id="request-course-title">Course details</h2></header>
+          <dl id="request-course" class="request-detail-grid"></dl>
+        </section>
+        <section class="request-record-section" aria-labelledby="request-billing-title">
+          <header><p class="section-label">Rates and account</p><h2 id="request-billing-title">Billing</h2></header>
+          <dl id="request-billing" class="request-detail-grid"></dl>
+        </section>
+        <section class="request-record-section" aria-labelledby="request-history-title">
+          <header><p class="section-label">Audit trail</p><h2 id="request-history-title">Request history</h2></header>
+          <ol id="request-timeline" class="request-timeline"></ol>
+        </section>
+      </div>
+
+      <aside class="request-review-panel" aria-labelledby="review-controls-title">
+        <form id="request-review-form">
+          <header><p class="section-label">Manager controls</p><h2 id="review-controls-title">Review and decision</h2></header>
+          <section class="review-state-summary" aria-labelledby="review-state-title">
+            <span id="review-state-title">Current state</span>
+            <strong id="review-state-value">Loading request</strong>
+            <p id="review-state-guidance"></p>
+          </section>
+          <div class="review-form-section">
+            <div class="form-field"><label for="review-assignee">Assigned manager</label><select id="review-assignee"><option value="">Unassigned</option></select></div>
+            <div class="form-field"><label for="review-priority">Priority</label><select id="review-priority"><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></div>
+          </div>
+          <fieldset class="readiness-fieldset">
+            <legend>Readiness review</legend>
+            <div class="form-field"><label for="review-safety">Sample and safety</label><select id="review-safety"><option value="unreviewed">Not reviewed</option><option value="cleared">Cleared</option><option value="action_required">Action required</option><option value="not_applicable">Not required</option></select></div>
+            <div class="form-field"><label for="review-training">Qualification and training</label><select id="review-training"><option value="unreviewed">Not reviewed</option><option value="required">Required</option><option value="scheduled">Scheduled</option><option value="cleared">Cleared</option><option value="not_required">Not required</option></select></div>
+            <div class="form-field"><label for="review-billing">Billing and rate</label><select id="review-billing"><option value="unreviewed">Not reviewed</option><option value="quote_required">Quote required</option><option value="verified">Verified</option><option value="not_required">Not required</option></select></div>
+          </fieldset>
+          <fieldset class="schedule-fieldset">
+            <legend>Reservation time</legend>
+            <div class="form-field"><label for="review-date">Date</label><input id="review-date" type="date" required></div>
+            <div class="review-time-grid">
+              <div class="form-field"><label for="review-start">Start</label><select id="review-start" required></select></div>
+              <div class="form-field"><label for="review-end">End</label><select id="review-end" required></select></div>
+            </div>
+          </fieldset>
+          <div class="form-field">
+            <label for="review-notes">Internal notes (not sent to requester)</label>
+            <textarea id="review-notes" rows="5" maxlength="1000" placeholder="Record decisions, missing information, or conditions for lab staff."></textarea>
+            <p class="field-guidance">A note is required before declining or cancelling.</p>
+          </div>
+          <p id="review-status" class="inline-status" role="status" aria-live="polite"></p>
+          <div id="review-action-bar" class="review-action-bar">
+            <details id="review-more-actions" class="review-more-actions">
+              <summary>More actions</summary>
+              <div class="review-more-actions-panel">
+                <button id="contact-requester" type="button">Contact requester</button>
+                <button id="reject-request" class="review-danger-action" type="button">Decline request</button>
+                <button id="cancel-appointment" class="review-danger-action" type="button">Cancel reservation</button>
+              </div>
+            </details>
+            <button id="save-review" class="btn btn-secondary" type="submit" hidden>Save changes</button>
+            <button id="review-primary-action" class="btn btn-primary" type="button" hidden></button>
+          </div>
+        </form>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="decision-dialog" class="decision-dialog" aria-labelledby="decision-title">
+    <form method="dialog" class="decision-dialog-panel">
+      <p class="section-label">Confirm action</p><h2 id="decision-title"></h2><p id="decision-message"></p>
+      <div class="decision-dialog-actions"><button class="btn btn-secondary" value="cancel">Go back</button><button id="decision-confirm" class="btn btn-primary" value="confirm">Confirm</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="contact-requester-dialog" class="decision-dialog contact-requester-dialog" aria-labelledby="contact-requester-title">
+    <form id="contact-requester-form" class="decision-dialog-panel">
+      <p class="section-label">Requester communication</p>
+      <h2 id="contact-requester-title">Contact requester</h2>
+      <p id="contact-requester-recipient" class="contact-requester-recipient"></p>
+      <div class="form-field contact-requester-message-field">
+        <label for="contact-requester-message">Information needed</label>
+        <textarea id="contact-requester-message" rows="5" maxlength="1000" required></textarea>
+      </div>
+      <p class="field-guidance">The application opens an email draft. It does not send or verify delivery.</p>
+      <p id="contact-requester-status" class="inline-status" role="status" aria-live="polite"></p>
+      <div id="contact-compose-actions" class="decision-dialog-actions">
+        <button id="contact-requester-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <a id="open-requester-email" class="btn btn-primary" href="mailto:">Open email draft</a>
+      </div>
+      <div id="contact-follow-up" class="contact-follow-up" hidden>
+        <p id="contact-follow-up-message">After sending the email, move the request to Awaiting requester response.</p>
+        <div class="decision-dialog-actions">
+          <button id="close-contact-requester" class="btn btn-secondary" type="button">Close without updating request</button>
+          <button id="confirm-requester-contact" class="btn btn-primary" type="button">Email sent, await response</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/appointment-request.js"></script>
+</body>
+</html>

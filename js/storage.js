@@ -9,9 +9,18 @@ const SAVE_FUNCTIONS = Object.freeze({
   equipment: 'save_equipment_record_v1',
   accessory: 'save_accessory_record_v1',
   consumable: 'save_consumable_record_v1',
+  software: 'save_software_record_v1',
+});
+
+const ARCHIVE_FUNCTIONS = Object.freeze({
+  equipment: 'archive_inventory_record_v1',
+  accessory: 'archive_inventory_record_v1',
+  consumable: 'archive_inventory_record_v1',
+  software: 'archive_software_record_v1',
 });
 
 const INVENTORY_MUTATION_TIMEOUT_MS = 15_000;
+const APPOINTMENT_REQUEST_TIMEOUT_MS = 15_000;
 const THEME_KEY = 'nau_inventory_theme';
 
 const PHOTO_BUCKET = 'record-photos';
@@ -194,16 +203,16 @@ export async function saveInventoryRecord(category, {
 }
 
 export async function archiveInventoryRecord(category, id, expectedUpdatedAt) {
-  if (!SAVE_FUNCTIONS[category] || !id || !expectedUpdatedAt) {
+  const functionName = ARCHIVE_FUNCTIONS[category];
+  if (!functionName || !id || !expectedUpdatedAt) {
     throw new Error('The archive request is invalid.');
   }
 
+  const parameters = category === 'software'
+    ? { p_id: id, p_expected_updated_at: expectedUpdatedAt }
+    : { p_entity_type: category, p_id: id, p_expected_updated_at: expectedUpdatedAt };
   const data = await executeInventoryMutation(
-    supabase.rpc('archive_inventory_record_v1', {
-      p_entity_type: category,
-      p_id: id,
-      p_expected_updated_at: expectedUpdatedAt,
-    }),
+    supabase.rpc(functionName, parameters),
     `Unable to archive this ${category}`
   );
 
@@ -375,6 +384,114 @@ export async function deleteConsumablePurchase(purchaseHistoryId, expectedUpdate
   );
 }
 
+export async function loadBookingEquipment() {
+  const data = await executeAppointmentRequest(
+    supabase.rpc('get_booking_equipment_v1'),
+    'Unable to load booking equipment'
+  );
+  return validateBookingEquipment(data);
+}
+
+export async function loadEquipmentBookingAvailability(bookingEquipmentId, date) {
+  if (!bookingEquipmentId || typeof date !== 'string') {
+    throw new Error('Choose equipment and a date.');
+  }
+  const data = await executeAppointmentRequest(
+    supabase.rpc('get_equipment_booking_availability_v1', {
+      p_booking_equipment_id: bookingEquipmentId,
+      p_date: date,
+    }),
+    'Unable to load appointment availability'
+  );
+  return validateAppointmentAvailability(data);
+}
+
+export async function submitEquipmentAppointmentRequest({
+  clientRequestId,
+  bookingEquipmentId,
+  request,
+  startsAt,
+  endsAt,
+}) {
+  if (
+    !clientRequestId
+    || !bookingEquipmentId
+    || request == null
+    || typeof request !== 'object'
+    || Array.isArray(request)
+    || !startsAt
+    || !endsAt
+  ) {
+    throw new Error('Complete the required appointment details.');
+  }
+  const data = await executeAppointmentRequest(
+    supabase.rpc('submit_equipment_appointment_request_v2', {
+      p_client_request_id: clientRequestId,
+      p_booking_equipment_id: bookingEquipmentId,
+      p_request: request,
+      p_starts_at: startsAt,
+      p_ends_at: endsAt,
+    }),
+    'Unable to submit this appointment request'
+  );
+  assertAppointmentContract(data, 'submitted appointment', 2);
+  return data;
+}
+
+export async function loadAppointmentManager(windowStart, windowEnd) {
+  if (!windowStart || !windowEnd) {
+    throw new Error('Choose a calendar range.');
+  }
+  const data = await executeAppointmentRequest(
+    supabase.rpc('get_appointment_manager_v2', {
+      p_window_start: windowStart,
+      p_window_end: windowEnd,
+    }),
+    'Unable to load the appointment manager'
+  );
+  return validateAppointmentManager(data);
+}
+
+export async function loadEquipmentAppointmentRequest(appointmentRequestId) {
+  if (!appointmentRequestId) throw new Error('Choose an appointment request.');
+  const data = await executeAppointmentRequest(
+    supabase.rpc('get_equipment_appointment_request_v2', {
+      p_appointment_request_id: appointmentRequestId,
+    }),
+    'Unable to load this appointment request'
+  );
+  return validateAppointmentRequest(data);
+}
+
+export async function manageEquipmentAppointment({
+  appointmentRequestId,
+  action,
+  expectedUpdatedAt,
+  changes = {},
+}) {
+  if (
+    !appointmentRequestId
+    || !action
+    || !expectedUpdatedAt
+    || changes == null
+    || typeof changes !== 'object'
+    || Array.isArray(changes)
+  ) {
+    throw new Error('The appointment action is incomplete.');
+  }
+  const data = await executeAppointmentRequest(
+    supabase.rpc('manage_equipment_appointment_v2', {
+      p_appointment_request_id: appointmentRequestId,
+      p_action: action,
+      p_expected_updated_at: expectedUpdatedAt,
+      p_changes: changes,
+    }),
+    'Unable to update this appointment'
+  );
+  assertAppointmentContract(data, 'appointment update', 2);
+  return data;
+}
+
 // The equipment record view carries the same rollup, so the cached copy has to
 // move with every service write or the maintenance section keeps reporting the
 // count and last service date from before the change.
@@ -432,15 +549,21 @@ function removeCachedRecord(category, id) {
       consumable.equipment = (consumable.equipment ?? [])
         .filter((item) => String(item.equipment_id) !== normalizedId);
     }
+    removeTargetFromSoftwareLinks('equipment', normalizedId);
   } else if (category === 'accessory') {
     for (const equipment of workspace.records.equipment) {
       equipment.accessories = (equipment.accessories ?? [])
         .filter((item) => String(item.accessory_id) !== normalizedId);
     }
-  } else {
+  } else if (category === 'consumable') {
     for (const equipment of workspace.records.equipment) {
       equipment.consumables = (equipment.consumables ?? [])
         .filter((item) => String(item.consumable_id) !== normalizedId);
+    }
+  } else if (category === 'software') {
+    for (const record of workspace.records.equipment) {
+      record.software = (record.software ?? [])
+        .filter((item) => String(item.software_id) !== normalizedId);
     }
   }
 }
@@ -449,6 +572,19 @@ function reconcileCachedRelationships(category, previous, savedRecord) {
   if (category === 'equipment') reconcileEquipmentRelationships(previous, savedRecord);
   if (category === 'accessory') reconcileAccessoryRelationships(savedRecord);
   if (category === 'consumable') reconcileConsumableRelationships(savedRecord);
+  if (category === 'software') reconcileSoftwareRelationships(savedRecord);
+}
+
+function removeTargetFromSoftwareLinks(category, id) {
+  const relationKey = {
+    equipment: 'equipment',
+    accessory: 'accessories',
+    consumable: 'consumables',
+  }[category];
+  for (const software of workspace.records.software) {
+    software[relationKey] = (software[relationKey] ?? [])
+      .filter((item) => recordId(category, item) !== id);
+  }
 }
 
 function reconcileEquipmentRelationships(previous, savedRecord) {
@@ -528,15 +664,36 @@ function reconcileConsumableRelationships(savedRecord) {
   }
 }
 
+function reconcileSoftwareRelationships(savedRecord) {
+  const softwareId = String(savedRecord.software_id);
+  const linkedIds = new Set((savedRecord.equipment ?? [])
+    .map((item) => recordId('equipment', item)));
+  for (const target of workspace.records.equipment) {
+    const remaining = (target.software ?? [])
+      .filter((item) => String(item.software_id) !== softwareId);
+    if (linkedIds.has(recordId('equipment', target))) {
+      remaining.push({ software_id: savedRecord.software_id });
+    }
+    target.software = remaining;
+  }
+}
+
 function recordName(category, record) {
   const key = category === 'equipment'
     ? 'equipment_name'
-    : category === 'accessory' ? 'accessory_name' : 'name';
+    : category === 'accessory'
+      ? 'accessory_name'
+      : category === 'software' ? 'software_name' : 'name';
   return String(record[key] ?? '');
 }
 
 function emptyRecordMaps() {
-  return { equipment: new Map(), accessory: new Map(), consumable: new Map() };
+  return {
+    equipment: new Map(),
+    accessory: new Map(),
+    consumable: new Map(),
+    software: new Map(),
+  };
 }
 
 function clearInventoryCache() {
@@ -547,6 +704,106 @@ function clearInventoryCache() {
 function publicDatabaseError(action, error) {
   logDatabaseFailure(action, error);
   return new Error(`${action}. Try again.`);
+}
+
+async function executeAppointmentRequest(query, action) {
+  try {
+    const { data, error } = await query
+      .abortSignal(AbortSignal.timeout(APPOINTMENT_REQUEST_TIMEOUT_MS));
+    if (error) throw appointmentRequestError(action, error);
+    return data;
+  } catch (error) {
+    if (error?.name === 'AppointmentRequestError') throw error;
+    throw appointmentRequestError(action, error);
+  }
+}
+
+function appointmentRequestError(action, error) {
+  logDatabaseFailure(action, error);
+  const detail = String(error?.message ?? error?.details ?? '');
+  const messages = {
+    '23505': 'An active request already exists for this equipment and time.',
+    '42501': 'Administrator access is required.',
+    'P0002': 'This appointment or equipment is no longer available.',
+    'PT409': detail || 'This appointment changed. Refresh and try again.',
+  };
+  let message = messages[error?.code];
+  if (!message && error?.code === '22023' && detail) message = detail;
+  if (!message && isRequestTimeout(error)) message = `${action} timed out. Try again.`;
+  if (!message && error?.code === 'PGRST202') {
+    message = 'Appointment scheduling is not configured yet.';
+  }
+  const requestError = new Error(message ?? `${action}. Try again.`);
+  requestError.name = 'AppointmentRequestError';
+  requestError.code = error?.code ?? null;
+  return requestError;
+}
+
+function validateBookingEquipment(payload) {
+  assertAppointmentContract(payload, 'booking equipment');
+  if (!Array.isArray(payload.equipment)) {
+    throw new Error('The booking equipment response is invalid.');
+  }
+  for (const item of payload.equipment) {
+    if (
+      item == null
+      || typeof item !== 'object'
+      || typeof item.booking_equipment_id !== 'string'
+      || typeof item.name !== 'string'
+      || !['AVAILABLE', 'EXPECTED'].includes(item.availability_status)
+    ) {
+      throw new Error('The booking equipment response is invalid.');
+    }
+  }
+  return payload;
+}
+
+function validateAppointmentAvailability(payload) {
+  assertAppointmentContract(payload, 'appointment availability');
+  if (!Array.isArray(payload.approved)) {
+    throw new Error('The appointment availability response is invalid.');
+  }
+  return payload;
+}
+
+function validateAppointmentManager(payload) {
+  assertAppointmentContract(payload, 'appointment manager', 2);
+  if (
+    payload.summary == null
+    || typeof payload.summary !== 'object'
+    || !Array.isArray(payload.requests)
+    || !Array.isArray(payload.schedule)
+    || !Array.isArray(payload.equipment)
+    || !Array.isArray(payload.managers)
+  ) {
+    throw new Error('The appointment manager response is invalid.');
+  }
+  return payload;
+}
+
+function validateAppointmentRequest(payload) {
+  assertAppointmentContract(payload, 'appointment request', 2);
+  if (
+    payload.request == null
+    || typeof payload.request !== 'object'
+    || Array.isArray(payload.request)
+    || !Array.isArray(payload.events)
+    || !Array.isArray(payload.conflicts)
+  ) {
+    throw new Error('The appointment request response is invalid.');
+  }
+  return payload;
+}
+
+function assertAppointmentContract(payload, label, version = 1) {
+  if (
+    payload == null
+    || typeof payload !== 'object'
+    || Array.isArray(payload)
+    || payload.contract_version !== version
+  ) {
+    throw new Error(`The ${label} response is invalid.`);
+  }
 }
 
 async function executeInventoryMutation(query, action, options) {

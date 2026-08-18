@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>NAU | Equipment Reservation Calendar</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inventory.css">
+  <link rel="stylesheet" href="css/appointments.css">
+</head>
+<body>
+  <header class="app-header booking-header">
+    <a class="brand-lockup" href="appointment-manager.html" aria-label="NAU MPaCT appointment manager home">
+      <img class="brand-logo" src="assets/brand/nau-horizontal-wordmark.png" alt="Northern Arizona University" width="678" height="120">
+      <span class="brand-product">Appointment Manager</span>
+    </a>
+    <div class="header-actions">
+      <a class="header-link" href="appointments.html">Booking page</a>
+      <a class="header-link" href="index.html">Inventory</a>
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to dark theme">
+        <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path class="theme-icon-moon" d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 8.5 8.5 0 1 0 20.4 15.2Z"></path>
+          <g class="theme-icon-sun"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2V4M12 20V22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12H4M20 12H22M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9"></path></g>
+        </svg>
+      </button>
+      <button id="manager-sign-out" class="account-sign-out" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M14 8l4 4-4 4M18 12H9"></path></svg><span>Sign out</span></button>
+    </div>
+  </header>
+
+  <nav class="manager-navigation" aria-label="Appointment manager">
+    <a href="appointment-manager.html" data-manager-view="requests">Requests</a>
+    <a href="appointment-calendar.html" data-manager-view="calendar">Calendar</a>
+  </nav>
+
+  <main id="manager-gate" class="manager-state-page"><p class="workspace-message">Checking administrator access.</p></main>
+  <main id="manager-error" class="manager-state-page" hidden>
+    <p class="workspace-kicker">Appointment manager</p><h1>Manager access unavailable</h1>
+    <p id="manager-error-message" class="workspace-message error"></p><a class="btn btn-primary" href="index.html">Back to inventory</a>
+  </main>
+
+  <main id="manager-app" class="manager-page manager-calendar-page" hidden>
+    <header class="manager-page-header calendar-page-header">
+      <div>
+        <p class="workspace-kicker">Approved reservations</p>
+        <h1>Equipment calendar</h1>
+        <p>Approved appointments only. New and in-review requests remain off the calendar.</p>
+      </div>
+      <div class="calendar-header-actions">
+        <div class="form-field calendar-equipment-filter">
+          <label for="calendar-equipment">Equipment</label>
+          <select id="calendar-equipment"><option value="">All equipment</option></select>
+        </div>
+        <button id="refresh-manager" class="btn btn-secondary" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <div class="calendar-toolbar">
+      <div class="calendar-week-controls">
+        <button id="calendar-previous-week" class="date-step-button" type="button" aria-label="Previous week">‹</button>
+        <button id="calendar-today" class="btn btn-secondary" type="button">Today</button>
+        <button id="calendar-next-week" class="date-step-button" type="button" aria-label="Next week">›</button>
+      </div>
+      <h2 id="calendar-week-label">Week</h2>
+      <div class="calendar-legend" aria-label="Calendar legend">
+        <span><i data-tone="self"></i>Self-service</span>
+        <span><i data-tone="assisted"></i>Staff-supported</span>
+      </div>
+    </div>
+
+    <div class="calendar-layout">
+      <section class="week-calendar-panel" aria-labelledby="calendar-week-label">
+        <div id="week-calendar" class="week-calendar" aria-label="Approved reservation calendar"></div>
+      </section>
+      <aside class="calendar-queue" aria-labelledby="calendar-queue-title">
+        <header><p class="section-label">Not on calendar</p><h2 id="calendar-queue-title">Active requests</h2><p>Approval is still required.</p></header>
+        <div id="calendar-pending-list" class="calendar-pending-list"></div>
+        <a class="manager-view-link" href="appointment-manager.html">View request queue</a>
+      </aside>
+    </div>
+    <p id="manager-status" class="manager-live-status" role="status" aria-live="polite"></p>
+  </main>
+
+  <script type="module" src="js/appointment-calendar.js"></script>
+</body>
+</html>

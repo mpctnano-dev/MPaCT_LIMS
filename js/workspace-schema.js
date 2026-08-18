@@ -23,6 +23,7 @@ const financialPaths = Object.freeze({
   ]),
   accessory: new Set(['unit_cost', 'total_cost', 'vendor_id', 'vendor_name', 'funding_source']),
   consumable: new Set(['unit_cost', 'total_cost', 'vendor_id', 'vendor_name', 'funding_source']),
+  software: new Set(['purchase_order', 'price', 'vendor_id', 'vendor_name']),
   service: new Set(['cost_of_service']),
 });
 
@@ -235,7 +236,37 @@ const consumableSections = [
   },
 ];
 
-export const CATEGORY_ORDER = Object.freeze(['equipment', 'accessory', 'consumable']);
+const softwareSections = [
+  {
+    title: 'Overview',
+    fields: [
+      field('Software photo', 'software_photo', 'image'),
+      field('Software name', 'software_name'),
+      field('Status', 'status', 'status'),
+      field('IT approval', 'it_approval_status', 'status'),
+      field('Description', 'description', 'longtext'),
+    ],
+  },
+  {
+    title: 'License & purchasing',
+    fields: [
+      field('Vendor', 'vendor_name'),
+      field('License term', 'license_term'),
+      field('Seats', 'seat_count', 'number'),
+      field('Purchase order', 'purchase_order', 'id'),
+      field('Price', 'price', 'currency'),
+    ],
+  },
+  {
+    title: 'History',
+    fields: [
+      field('Created', 'created_at', 'timestamp'),
+      field('Last updated', 'updated_at', 'timestamp'),
+    ],
+  },
+];
+
+export const CATEGORY_ORDER = Object.freeze(['equipment', 'accessory', 'consumable', 'software']);
 
 export const CATEGORY_SCHEMAS = Object.freeze({
   equipment: Object.freeze({
@@ -292,6 +323,25 @@ export const CATEGORY_SCHEMAS = Object.freeze({
       column('Expiry', 'expiry_date', 'date'),
     ],
     sections: consumableSections,
+  }),
+  software: Object.freeze({
+    singular: 'Software',
+    plural: 'Software',
+    namePath: 'software_name',
+    statusPath: 'status',
+    approvalPath: 'it_approval_status',
+    photoPath: 'software_photo',
+    locationPath: 'license_term',
+    locationFilterLabel: 'License term',
+    locationFilterAllLabel: 'All license terms',
+    columns: [
+      column('Software', 'software_name', 'text', true),
+      column('Status', 'status', 'status'),
+      column('IT approval', 'it_approval_status', 'status'),
+      column('Seats', 'seat_count', 'number'),
+      column('License term', 'license_term'),
+    ],
+    sections: softwareSections,
   }),
 });
 

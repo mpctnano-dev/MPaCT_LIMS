@@ -235,10 +235,39 @@ const consumableSections = [
   },
 ];
 
+const softwareSections = [
+  {
+    title: 'Overview',
+    fields: [
+      field('Software name', 'software_name', 'text', { required: true, maxLength: 250 }),
+      field('Status', 'status', 'status'),
+      field('IT approval', 'it_approval_status', 'status'),
+      field('Description', 'description', 'textarea', { maxLength: 4000 }),
+    ],
+  },
+  {
+    title: 'License & purchasing',
+    fields: [
+      field('Vendor', 'vendor_id', 'vendor'),
+      field('License term', 'license_term', 'text', { maxLength: 120 }),
+      field('Seats', 'seat_count', 'number', { step: '1', integer: true }),
+      field('Purchase order', 'purchase_order', 'text', { maxLength: 100 }),
+      field('Price', 'price', 'number', { step: '0.01' }),
+    ],
+  },
+  {
+    title: 'Related inventory',
+    fields: [
+      field('Linked equipment', 'equipment_ids', 'equipment-list'),
+    ],
+  },
+];
+
 const sectionsByCategory = Object.freeze({
   equipment: equipmentSections,
   accessory: accessorySections,
   consumable: consumableSections,
+  software: softwareSections,
 });
 
 const relationTypes = new Set(['equipment-list', 'consumable-list', 'accessory-list']);
@@ -462,7 +491,8 @@ function configureField(definition, category, workspace, record) {
       const accessory = workspace.records.accessory.find((candidate) => (
         String(candidate.accessory_id) === option.value
       ));
-      const assignedElsewhere = accessory.equipment_id != null
+      const assignedElsewhere = category === 'equipment'
+        && accessory.equipment_id != null
         && String(accessory.equipment_id) !== String(record.equipment_id ?? '');
       return {
         ...option,
@@ -474,7 +504,14 @@ function configureField(definition, category, workspace, record) {
       };
     });
   }
-  if (definition.type === 'status') configured.options = statusOptions(workspace, category, record.status);
+  if (definition.type === 'status') {
+    configured.options = statusOptions(
+      workspace,
+      category,
+      definition.path,
+      readPath(record, definition.path)
+    );
+  }
   return configured;
 }
 
@@ -552,15 +589,16 @@ function joinOptionDetails(...values) {
   return values.filter((value) => typeof value === 'string' && value.trim()).join(' · ');
 }
 
-function statusOptions(workspace, category, currentValue) {
+function statusOptions(workspace, category, columnName, currentValue) {
   const definition = workspace.fieldDefinitions.find((candidate) => (
     candidate.entity_type === category
     && candidate.storage_kind === 'fixed'
-    && candidate.column_name === 'status'
+    && candidate.column_name === columnName
   ));
   const values = new Set(optionValues(definition?.options));
   for (const record of workspace.records[category]) {
-    if (record.status) values.add(String(record.status));
+    const value = record[columnName];
+    if (value) values.add(String(value));
   }
   if (currentValue) values.add(String(currentValue));
   return [...values];
@@ -595,6 +633,9 @@ function coerceFieldValue(fieldDefinition, rawValue) {
     const minimum = fieldDefinition.min === undefined ? 0 : fieldDefinition.min;
     if (minimum != null && number < minimum) {
       throw new Error(`${fieldDefinition.label} must be ${minimum} or greater.`);
+    }
+    if (fieldDefinition.integer && !Number.isInteger(number)) {
+      throw new Error(`${fieldDefinition.label} must be a whole number.`);
     }
     return number;
   }

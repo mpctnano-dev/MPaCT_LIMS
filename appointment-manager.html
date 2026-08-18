@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>NAU | Reservation Requests</title>
+  <link rel="icon" type="image/png" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/nau-nano-favicon.png">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inventory.css">
+  <link rel="stylesheet" href="css/appointments.css">
+</head>
+<body>
+  <header class="app-header booking-header">
+    <a class="brand-lockup" href="appointment-manager.html" aria-label="NAU MPaCT appointment manager home">
+      <img class="brand-logo" src="assets/brand/nau-horizontal-wordmark.png" alt="Northern Arizona University" width="678" height="120">
+      <span class="brand-product">Appointment Manager</span>
+    </a>
+    <div class="header-actions">
+      <a class="header-link" href="appointments.html">Booking page</a>
+      <a class="header-link" href="index.html">Inventory</a>
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to dark theme">
+        <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path class="theme-icon-moon" d="M20.4 15.2A8.5 8.5 0 0 1 8.8 3.6 8.5 8.5 0 1 0 20.4 15.2Z"></path>
+          <g class="theme-icon-sun">
+            <circle cx="12" cy="12" r="3.5"></circle>
+            <path d="M12 2V4M12 20V22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12H4M20 12H22M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9"></path>
+          </g>
+        </svg>
+      </button>
+      <button id="manager-sign-out" class="account-sign-out" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M14 8l4 4-4 4M18 12H9"></path>
+        </svg>
+        <span>Sign out</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="manager-navigation" aria-label="Appointment manager">
+    <a href="appointment-manager.html" data-manager-view="requests">Requests</a>
+    <a href="appointment-calendar.html" data-manager-view="calendar">Calendar</a>
+  </nav>
+
+  <main id="manager-gate" class="manager-state-page">
+    <p class="workspace-message">Checking administrator access.</p>
+  </main>
+
+  <main id="manager-error" class="manager-state-page" hidden>
+    <p class="workspace-kicker">Appointment manager</p>
+    <h1>Manager access unavailable</h1>
+    <p id="manager-error-message" class="workspace-message error"></p>
+    <a class="btn btn-primary" href="index.html">Back to inventory</a>
+  </main>
+
+  <main id="manager-app" class="manager-page" hidden>
+    <header class="manager-page-header">
+      <div>
+        <p class="workspace-kicker">MPaCT laboratory operations</p>
+        <h1>Reservation requests</h1>
+        <p>Review intake, resolve readiness requirements, and approve equipment time.</p>
+      </div>
+      <button id="refresh-manager" class="btn btn-secondary" type="button">Refresh</button>
+    </header>
+
+    <dl class="manager-summary-strip" aria-label="Request summary">
+      <div><dt>New</dt><dd id="summary-new">0</dd></div>
+      <div><dt>In review</dt><dd id="summary-review">0</dd></div>
+      <div><dt>Awaiting requester response</dt><dd id="summary-information">0</dd></div>
+      <div><dt>Readiness issues</dt><dd id="summary-readiness">0</dd></div>
+      <div><dt>Approved in 31 days</dt><dd id="summary-approved">0</dd></div>
+    </dl>
+
+    <section class="manager-workspace" aria-labelledby="request-table-title">
+      <header class="manager-workspace-header">
+        <div>
+          <h2 id="request-table-title">Request queue</h2>
+          <p id="request-result-count">Loading requests.</p>
+        </div>
+        <a class="manager-view-link" href="appointment-calendar.html">Open calendar</a>
+      </header>
+
+      <div class="manager-filters" aria-label="Filter reservation requests">
+        <div class="form-field manager-search-field">
+          <label for="request-search">Search</label>
+          <input id="request-search" type="search" autocomplete="off" placeholder="Requester, equipment, reference">
+        </div>
+        <div class="form-field">
+          <label for="request-status-filter">Status</label>
+          <select id="request-status-filter">
+            <option value="active">Active requests</option>
+            <option value="pending">New request</option>
+            <option value="in_review">In review</option>
+            <option value="needs_information">Awaiting requester response</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Declined</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="all">All requests</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="request-equipment-filter">Equipment</label>
+          <select id="request-equipment-filter"><option value="">All equipment</option></select>
+        </div>
+        <div class="form-field">
+          <label for="request-priority-filter">Priority</label>
+          <select id="request-priority-filter">
+            <option value="">All priorities</option>
+            <option value="urgent">Urgent</option>
+            <option value="high">High</option>
+            <option value="normal">Normal</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="manager-table-scroll">
+        <table class="manager-request-table">
+          <thead>
+            <tr>
+              <th scope="col">Status</th>
+              <th scope="col">Requested time</th>
+              <th scope="col">Equipment</th>
+              <th scope="col">Requester</th>
+              <th scope="col">Readiness</th>
+              <th scope="col">Owner</th>
+              <th scope="col"><span class="visually-hidden">Open request</span></th>
+            </tr>
+          </thead>
+          <tbody id="request-table-body"></tbody>
+        </table>
+      </div>
+      <div id="request-empty" class="manager-empty-state" hidden>
+        <h3>No requests match these filters</h3>
+        <p>Adjust the status, equipment, priority, or search filters.</p>
+      </div>
+    </section>
+
+    <p id="manager-status" class="manager-live-status" role="status" aria-live="polite"></p>
+  </main>
+
+  <script type="module" src="js/appointment-manager.js"></script>
+</body>
+</html>

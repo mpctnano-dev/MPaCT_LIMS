@@ -2,12 +2,14 @@ const RECORD_ID_KEYS = Object.freeze({
   equipment: 'equipment_id',
   accessory: 'accessory_id',
   consumable: 'consumable_id',
+  software: 'software_id',
 });
 
 const RECORD_ARRAY_KEYS = Object.freeze({
   equipment: 'equipment',
   accessory: 'accessories',
   consumable: 'consumables',
+  software: 'software',
 });
 
 const INVENTORY_ROLES = new Set(['admin', 'editor', 'viewer']);

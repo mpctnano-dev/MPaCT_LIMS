@@ -62,6 +62,7 @@
           <nav class="account-nav" aria-label="Account navigation">
             <a class="account-action" href="account.html">Profile</a>
             <a id="open-access-admin" class="account-action" href="account.html#access" hidden>Access management</a>
+            <a id="open-appointment-manager" class="account-action" href="appointment-manager.html" hidden>Appointment manager</a>
             <button id="sign-out-btn" class="account-action" type="button">Sign out</button>
           </nav>
         </section>
@@ -74,7 +75,7 @@
       <section class="auth-context" aria-labelledby="auth-heading">
         <p class="auth-university">Northern Arizona University</p>
         <h1 id="auth-heading">MPaCT lab inventory</h1>
-        <p class="auth-context-copy">Shared inventory for laboratory equipment, accessories, and consumables.</p>
+        <p class="auth-context-copy">Shared inventory for laboratory equipment, accessories, consumables, and software.</p>
         <p class="auth-access-note">Authorized staff access</p>
       </section>
       <form id="sign-in-form" class="auth-form">
@@ -115,6 +116,9 @@
           </button>
           <button type="button" class="category-tab" role="tab" id="tab-consumable" aria-selected="false" data-category="consumable">
             <span>Consumables</span><span class="tab-count" data-count="consumable">0</span>
+          </button>
+          <button type="button" class="category-tab" role="tab" id="tab-software" aria-selected="false" data-category="software">
+            <span>Software</span><span class="tab-count" data-count="software">0</span>
           </button>
         </nav>
 

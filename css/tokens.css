@@ -20,6 +20,7 @@
   --color-border: #D5DCE4;
   --color-border-strong: #BAC4D0;
   --color-link: var(--color-secondary-blue);
+  --color-danger-text: color-mix(in srgb, var(--color-secondary-rust) 55%, var(--color-text));
 
   /* NAU brand: Univers is primary, Arial is the approved alternate. */
   --font-sans: Univers, "Univers LT Std", "Helvetica Neue", Arial, Helvetica, sans-serif;
