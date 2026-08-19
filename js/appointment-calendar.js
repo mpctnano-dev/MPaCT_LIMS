@@ -55,6 +55,7 @@ async function initialize() {
     const session = await initializeManagerShell('calendar');
     if (!session) return;
     await refreshCalendar();
+    setInterval(syncNowMarker, 60000);
   } catch (error) {
     showManagerError(error.message);
   }
@@ -133,6 +134,7 @@ function renderCalendar() {
     grid.append(dayColumn);
   }
   calendar.replaceChildren(grid);
+  syncNowMarker();
 }
 
 function layoutEvents(events) {
@@ -193,4 +195,27 @@ function renderPendingRequests() {
 function changeWeek(amount) {
   state.weekStart = addDays(state.weekStart, amount);
   void refreshCalendar();
+}
+
+function syncNowMarker() {
+  const todayColumn = calendar.querySelector('.calendar-day-column[data-today="true"]');
+  const marker = calendar.querySelector('.calendar-now-marker');
+  const minute = minuteInArizona(new Date());
+  if (
+    !todayColumn
+    || minute < APPOINTMENT_OPENING_MINUTE
+    || minute >= APPOINTMENT_CLOSING_MINUTE
+  ) {
+    marker?.remove();
+    return;
+  }
+
+  const line = marker ?? element('div', 'calendar-now-marker');
+  if (line.parentElement !== todayColumn) todayColumn.append(line);
+  line.style.top = `${((minute - APPOINTMENT_OPENING_MINUTE) / APPOINTMENT_SLOT_MINUTES) * SLOT_HEIGHT}px`;
+  line.setAttribute('role', 'img');
+  line.setAttribute('aria-label', `Current time, ${formatClockMinute(minute)} MST`);
+  const label = line.querySelector('span') ?? line.appendChild(element('span', ''));
+  label.textContent = formatClockMinute(minute);
+  label.setAttribute('aria-hidden', 'true');
 }
