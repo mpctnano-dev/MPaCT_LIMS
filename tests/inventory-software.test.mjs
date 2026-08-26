@@ -8,9 +8,14 @@ import {
 } from '../js/inventory-editor.js';
 import {
   CATEGORY_ORDER,
+  SOFTWARE_VERSION_SECTION_TITLE,
   getCategorySchema,
 } from '../js/workspace-schema.js';
 import { validateWorkspace } from '../js/workspace-contract.js';
+import {
+  VERSION_FIELDS,
+  buildSoftwareVersionPatch,
+} from '../js/version-history-model.js';
 
 const migrationsDir = new URL('../supabase/migrations/', import.meta.url);
 const softwareMigrationFiles = (await readdir(migrationsDir))
@@ -56,6 +61,8 @@ test('software is a peer inventory category with a compact register', () => {
     'software_name',
     'status',
     'it_approval_status',
+    'version_summary.current_version',
+    'quantity',
     'seat_count',
     'license_term',
   ]);
@@ -63,7 +70,7 @@ test('software is a peer inventory category with a compact register', () => {
   assert.match(inventoryHtml, /data-count="software"/);
 });
 
-test('software editor contains seats, IT approval, and equipment-only links', () => {
+test('software editor contains quantity, seats, IT approval, and equipment-only links', () => {
   const sections = getEditorSections('software', workspace, {});
   const paths = sections.flatMap((section) => section.fields.map((field) => field.path));
   assert.deepEqual(paths, [
@@ -73,11 +80,23 @@ test('software editor contains seats, IT approval, and equipment-only links', ()
     'description',
     'vendor_id',
     'license_term',
+    'quantity',
     'seat_count',
     'purchase_order',
     'price',
     'equipment_ids',
   ]);
+});
+
+test('quantity and seats are separate fields with distinct help text', () => {
+  const fields = getEditorSections('software', workspace, {})
+    .flatMap((section) => section.fields);
+  const quantity = fields.find((field) => field.path === 'quantity');
+  const seats = fields.find((field) => field.path === 'seat_count');
+  assert.equal(quantity.integer, true);
+  assert.equal(seats.integer, true);
+  assert.notEqual(quantity.help, seats.help);
+  assert.ok(quantity.help && seats.help);
 });
 
 test('software IT approval uses its own status options', () => {
@@ -133,6 +152,7 @@ test('software form values become a typed database patch', () => {
     description: 'Test record for validating software inventory.',
     vendor_id: '7',
     license_term: 'Annual',
+    quantity: '3',
     seat_count: '5',
     purchase_order: 'TEST-PO-001',
     price: '100.00',
@@ -146,6 +166,7 @@ test('software form values become a typed database patch', () => {
     description: 'Test record for validating software inventory.',
     vendor_id: 7,
     license_term: 'Annual',
+    quantity: 3,
     seat_count: 5,
     purchase_order: 'TEST-PO-001',
     price: 100,
@@ -197,6 +218,102 @@ test('software photos, seats, and IT approval are first-class columns', () => {
   assert.match(migration, /'it_approval_status'/);
   assert.match(migration, /'seat_count'/);
   assert.match(getCategorySchema('software').sections[0].fields.map((field) => field.path).join(','), /software_photo/);
+});
+
+test('quantity is a first-class column separate from seats', () => {
+  assert.match(migration, /add column if not exists quantity/);
+  assert.match(migration, /software_inventory_quantity_range/);
+  assert.match(migration, /s\.quantity/);
+  assert.match(migration, /'quantity', 'software_photo'/);
+  assert.match(migration, /Quantity must be a whole number/);
+  assert.match(migration, /Seat count must be a whole number/);
+});
+
+test('version history is its own table with one present version per software', () => {
+  assert.match(migration, /create table public\.software_version_history/);
+  assert.match(migration, /alter table public\.software_version_history enable row level security/);
+  assert.match(
+    migration,
+    /create unique index software_version_history_current_idx\s+on public\.software_version_history \(software_id\)\s+where is_current;/
+  );
+  assert.match(migration, /create unique index software_version_history_label_idx/);
+  assert.match(migration, /create view public\.inventory_software_versions_v1/);
+  assert.match(migration, /create or replace function public\.save_software_version_v1/);
+  assert.match(migration, /create or replace function public\.update_software_version_v1/);
+  assert.match(migration, /create or replace function public\.delete_software_version_v1/);
+  assert.match(migration, /create or replace function public\.get_software_version_history_v1/);
+  assert.match(migration, /'software_version'/);
+  assert.match(storage, /get_software_version_history_v1/);
+  assert.match(storage, /save_software_version_v1/);
+  assert.match(storage, /update_software_version_v1/);
+  assert.match(storage, /delete_software_version_v1/);
+});
+
+test('the record view carries the present version and attaches the history panel', () => {
+  const versionSection = getCategorySchema('software').sections
+    .find((section) => section.title === SOFTWARE_VERSION_SECTION_TITLE);
+  assert.deepEqual(versionSection.fields.map((field) => field.path), [
+    'version_summary.current_version',
+    'version_summary.current_version_adopted_on',
+    'version_summary.version_count',
+  ]);
+  assert.match(inventoryJs, /attachVersionHistory\(/);
+  assert.match(inventoryJs, /SOFTWARE_VERSION_SECTION_TITLE/);
+});
+
+test('a version becomes a typed database patch', () => {
+  assert.deepEqual(VERSION_FIELDS.map((field) => field.path), [
+    'version_label',
+    'adopted_on',
+    'is_current',
+    'release_date',
+    'retired_on',
+    'notes',
+  ]);
+
+  assert.deepEqual(buildSoftwareVersionPatch({
+    version_label: ' 2024.2 ',
+    adopted_on: '2026-03-01',
+    is_current: 'true',
+    release_date: '2026-02-14',
+    retired_on: '',
+    notes: '',
+  }), {
+    version_label: '2024.2',
+    adopted_on: '2026-03-01',
+    is_current: true,
+    release_date: '2026-02-14',
+    retired_on: null,
+    notes: null,
+  });
+});
+
+test('a version patch rejects impossible date and standing combinations', () => {
+  const base = { version_label: '2024.1', adopted_on: '2026-03-01' };
+  assert.throws(
+    () => buildSoftwareVersionPatch({ ...base, version_label: '' }),
+    /Version is required/
+  );
+  assert.throws(
+    () => buildSoftwareVersionPatch({ ...base, adopted_on: '' }),
+    /Put into service is required/
+  );
+  assert.throws(
+    () => buildSoftwareVersionPatch({ ...base, retired_on: '2026-02-01' }),
+    /Retired date cannot be before/
+  );
+  assert.throws(
+    () => buildSoftwareVersionPatch({ ...base, release_date: '2026-04-01' }),
+    /release date cannot be after/i
+  );
+  assert.throws(
+    () => buildSoftwareVersionPatch({ ...base, is_current: 'true', retired_on: '2026-04-02' }),
+    /retired version cannot also be the present version/
+  );
+  assert.throws(
+    () => buildSoftwareVersionPatch({ ...base, adopted_on: '2099-01-01' }),
+    /cannot be in the future/
+  );
 });
 
 test('software links only to equipment', () => {

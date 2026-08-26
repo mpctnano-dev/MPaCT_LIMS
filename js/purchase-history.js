@@ -28,25 +28,25 @@ export function attachPurchaseHistory(section, record, { confirmAction } = {}) {
     count: null,
     loaded: false,
     loading: false,
-    node: element('div', 'purchase-history'),
-    toggle: element('button', 'purchase-history-toggle'),
-    panel: element('div', 'purchase-history-panel'),
+    node: element('div', 'record-history'),
+    toggle: element('button', 'record-history-toggle'),
+    panel: element('div', 'record-history-panel'),
     status: element('p', 'section-edit-status'),
-    body: element('div', 'purchase-history-body'),
+    body: element('div', 'record-history-body'),
     addButton: element('button', 'section-edit-button', 'Add source record'),
-    moreButton: element('button', 'btn btn-secondary purchase-history-more', 'Load older records'),
+    moreButton: element('button', 'btn btn-secondary record-history-more', 'Load older records'),
     confirmAction,
     openForm: null,
   };
 
-  const panelId = `purchase-history-${record.consumable_id}`;
+  const panelId = `record-history-${record.consumable_id}`;
   history.toggle.type = 'button';
   history.toggle.setAttribute('aria-expanded', 'false');
   history.toggle.setAttribute('aria-controls', panelId);
   history.toggle.append(
-    element('span', 'purchase-history-title', 'Source records'),
-    element('span', 'purchase-history-summary', 'Invoices, receipts, purchase orders, and shipment notices'),
-    element('span', 'purchase-history-chevron')
+    element('span', 'record-history-title', 'Source records'),
+    element('span', 'record-history-summary', 'Invoices, receipts, purchase orders, and shipment notices'),
+    element('span', 'record-history-chevron')
   );
   history.panel.id = panelId;
   history.panel.hidden = true;
@@ -66,7 +66,7 @@ export function attachPurchaseHistory(section, record, { confirmAction } = {}) {
     if (opening && !history.loaded) await loadPage(history, null);
   });
 
-  const actions = element('div', 'purchase-history-actions');
+  const actions = element('div', 'record-history-actions');
   actions.append(history.addButton);
   history.panel.append(actions, history.status, history.body, history.moreButton);
   history.node.append(history.toggle, history.panel);
@@ -100,7 +100,7 @@ async function loadPage(history, cursor) {
 }
 
 function renderHistory(history) {
-  const summary = history.toggle.querySelector('.purchase-history-summary');
+  const summary = history.toggle.querySelector('.record-history-summary');
   history.moreButton.hidden = history.cursor == null;
   summary.textContent = history.count === 1 ? '1 source record' : `${history.count} source records`;
 
@@ -121,8 +121,8 @@ function renderHistory(history) {
 
 function createPurchaseTable(history) {
   const canWrite = getWorkspace().capabilities.inventoryWrite;
-  const wrapper = element('div', 'purchase-table-wrap');
-  const table = element('table', 'purchase-table');
+  const wrapper = element('div', 'record-history-table-wrap');
+  const table = element('table', 'record-history-table record-history-table-wide');
   const caption = element('caption', null, 'Consumable source records');
   const head = document.createElement('thead');
   const headRow = document.createElement('tr');
@@ -172,13 +172,13 @@ function appendCell(row, value) {
 
 function appendActionCell(row, history, record) {
   const cell = document.createElement('td');
-  const actions = element('div', 'purchase-row-actions');
-  const editButton = element('button', 'purchase-row-action', 'Edit');
+  const actions = element('div', 'record-history-row-actions');
+  const editButton = element('button', 'record-history-row-action', 'Edit');
   editButton.type = 'button';
   editButton.setAttribute('aria-label', `Edit source ${record.source_document_number}`);
   editButton.addEventListener('click', () => openPurchaseForm(history, record));
 
-  const deleteButton = element('button', 'purchase-row-action purchase-row-delete', 'Delete');
+  const deleteButton = element('button', 'record-history-row-action record-history-row-delete', 'Delete');
   deleteButton.type = 'button';
   deleteButton.setAttribute('aria-label', `Delete source ${record.source_document_number}`);
   deleteButton.addEventListener('click', () => deletePurchaseRecord(history, record, deleteButton));
@@ -216,7 +216,7 @@ async function deletePurchaseRecord(history, record, deleteButton) {
 
 function openPurchaseForm(history, sourceRecord) {
   closePurchaseForm(history);
-  const form = element('form', 'section-edit-form purchase-form');
+  const form = element('form', 'section-edit-form record-history-form');
   const fields = element('div', 'field-list inline-field-list');
   for (const definition of PURCHASE_FIELDS.filter((field) => !field.advanced)) {
     fields.append(createFormRow(definition, history, sourceRecord));
@@ -224,20 +224,20 @@ function openPurchaseForm(history, sourceRecord) {
 
   const priceHelp = element(
     'p',
-    'editor-help purchase-total-help',
+    'editor-help record-history-help',
     'Leave blank if the source document does not show a unit price.'
   );
   fields.querySelector('[name="unit_price"]')?.after(priceHelp);
 
-  const details = element('details', 'purchase-form-details');
+  const details = element('details', 'record-history-form-details');
   const detailsSummary = element('summary', null, 'Additional document fields');
-  const detailFields = element('div', 'field-list inline-field-list purchase-form-detail-fields');
+  const detailFields = element('div', 'field-list inline-field-list record-history-form-detail-fields');
   for (const definition of PURCHASE_FIELDS.filter((field) => field.advanced)) {
     detailFields.append(createFormRow(definition, history, sourceRecord));
   }
   const totalHelp = element(
     'p',
-    'editor-help purchase-total-help',
+    'editor-help record-history-help',
     'Enter subtotal and total exactly as shown on the source document.'
   );
   detailFields.querySelector('[name="total_cost"]')?.after(totalHelp);
@@ -289,7 +289,7 @@ function openPurchaseForm(history, sourceRecord) {
     history.addButton.focus();
   });
 
-  history.panel.querySelector('.purchase-history-actions').after(form);
+  history.panel.querySelector('.record-history-actions').after(form);
   history.openForm = form;
   requestAnimationFrame(() => form.querySelector('input, select, textarea')?.focus());
 }

@@ -3,6 +3,9 @@
 // that only one of them would get renamed with.
 export const MAINTENANCE_SECTION_TITLE = 'Maintenance & service';
 
+// Resolves the section the version history panel attaches to.
+export const SOFTWARE_VERSION_SECTION_TITLE = 'Version history';
+
 const field = (label, path, type = 'text') => Object.freeze({ label, path, type });
 const column = (label, path, type = 'text', primary = false) => (
   Object.freeze({ label, path, type, primary })
@@ -248,13 +251,22 @@ const softwareSections = [
     ],
   },
   {
-    title: 'License & purchasing',
+    title: 'License & quantity',
     fields: [
       field('Vendor', 'vendor_name'),
       field('License term', 'license_term'),
+      field('Quantity', 'quantity', 'number'),
       field('Seats', 'seat_count', 'number'),
       field('Purchase order', 'purchase_order', 'id'),
       field('Price', 'price', 'currency'),
+    ],
+  },
+  {
+    title: SOFTWARE_VERSION_SECTION_TITLE,
+    fields: [
+      field('Present version', 'version_summary.current_version'),
+      field('In service since', 'version_summary.current_version_adopted_on', 'date'),
+      field('Versions recorded', 'version_summary.version_count', 'number'),
     ],
   },
   {
@@ -338,6 +350,8 @@ export const CATEGORY_SCHEMAS = Object.freeze({
       column('Software', 'software_name', 'text', true),
       column('Status', 'status', 'status'),
       column('IT approval', 'it_approval_status', 'status'),
+      column('Version', 'version_summary.current_version'),
+      column('Quantity', 'quantity', 'number'),
       column('Seats', 'seat_count', 'number'),
       column('License term', 'license_term'),
     ],

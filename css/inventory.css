@@ -2460,12 +2460,12 @@ input {
   padding: 2px 0 18px;
 }
 
-.purchase-history {
+.record-history {
   margin-top: 32px;
   border-top: 2px solid var(--color-primary);
 }
 
-.purchase-history-toggle {
+.record-history-toggle {
   display: grid;
   width: 100%;
   min-height: 62px;
@@ -2481,23 +2481,23 @@ input {
   cursor: pointer;
 }
 
-.purchase-history-toggle:hover {
+.record-history-toggle:hover {
   color: var(--color-link);
 }
 
-.purchase-history-toggle:focus-visible {
+.record-history-toggle:focus-visible {
   outline: 2px solid var(--color-link);
   outline-offset: 3px;
 }
 
-.purchase-history-title {
+.record-history-title {
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.055em;
   text-transform: uppercase;
 }
 
-.purchase-history-summary {
+.record-history-summary {
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: 0.78rem;
@@ -2505,7 +2505,7 @@ input {
   white-space: nowrap;
 }
 
-.purchase-history-chevron {
+.record-history-chevron {
   width: 7px;
   height: 7px;
   border-right: 2px solid currentColor;
@@ -2514,15 +2514,15 @@ input {
   transition: transform 120ms ease;
 }
 
-.purchase-history-toggle[aria-expanded='true'] .purchase-history-chevron {
+.record-history-toggle[aria-expanded='true'] .record-history-chevron {
   transform: rotate(225deg) translateY(-2px);
 }
 
-.purchase-history-panel {
+.record-history-panel {
   padding: 0 0 22px;
 }
 
-.purchase-history-actions {
+.record-history-actions {
   display: flex;
   justify-content: flex-end;
   min-height: 48px;
@@ -2530,23 +2530,23 @@ input {
   border-top: 1px solid var(--color-border);
 }
 
-.purchase-form {
+.record-history-form {
   margin-bottom: 24px;
   padding: 20px 0 24px;
   border-top: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
 }
 
-.purchase-total-help {
+.record-history-help {
   margin: 7px 12px 0;
 }
 
-.purchase-form-details {
+.record-history-form-details {
   margin-top: 18px;
   border-top: 1px solid var(--color-border);
 }
 
-.purchase-form-details > summary {
+.record-history-form-details > summary {
   min-height: 44px;
   padding: 13px 2px;
   color: var(--color-text);
@@ -2555,33 +2555,38 @@ input {
   cursor: pointer;
 }
 
-.purchase-form-details > summary:hover {
+.record-history-form-details > summary:hover {
   color: var(--color-link);
 }
 
-.purchase-form-details > summary:focus-visible {
+.record-history-form-details > summary:focus-visible {
   outline: 2px solid var(--color-link);
   outline-offset: 3px;
 }
 
-.purchase-form-detail-fields {
+.record-history-form-detail-fields {
   padding-top: 4px;
 }
 
-.purchase-table-wrap {
+.record-history-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--color-border);
   background: var(--color-surface-raised);
 }
 
-.purchase-table {
+.record-history-table {
   width: 100%;
-  min-width: 900px;
+  min-width: 640px;
   border-collapse: collapse;
   font-size: 0.78rem;
 }
 
-.purchase-table caption {
+/* Wider minimum for history tables with more than seven columns. */
+.record-history-table-wide {
+  min-width: 900px;
+}
+
+.record-history-table caption {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2590,8 +2595,8 @@ input {
   white-space: nowrap;
 }
 
-.purchase-table th,
-.purchase-table td {
+.record-history-table th,
+.record-history-table td {
   padding: 10px 12px;
   border-bottom: 1px solid var(--color-border);
   text-align: left;
@@ -2599,7 +2604,7 @@ input {
   white-space: nowrap;
 }
 
-.purchase-table th {
+.record-history-table th {
   background: var(--color-primary);
   color: #FFFFFF;
   font-size: 0.68rem;
@@ -2607,21 +2612,21 @@ input {
   text-transform: uppercase;
 }
 
-.purchase-table tbody tr:hover {
+.record-history-table tbody tr:hover {
   background: var(--color-surface);
 }
 
-.purchase-table tbody tr:last-child td {
+.record-history-table tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.purchase-row-actions {
+.record-history-row-actions {
   display: flex;
   align-items: center;
   gap: 14px;
 }
 
-.purchase-row-action {
+.record-history-row-action {
   min-height: 32px;
   padding: 0;
   border: 0;
@@ -2635,21 +2640,21 @@ input {
   cursor: pointer;
 }
 
-.purchase-row-action:hover {
+.record-history-row-action:hover {
   text-decoration-thickness: 2px;
 }
 
-.purchase-row-action:focus-visible {
+.record-history-row-action:focus-visible {
   outline: 2px solid var(--color-link);
   outline-offset: 3px;
 }
 
-.purchase-row-action:disabled {
+.record-history-row-action:disabled {
   cursor: wait;
   opacity: 0.55;
 }
 
-.purchase-history-more {
+.record-history-more {
   margin-top: 14px;
 }
 
@@ -3218,22 +3223,22 @@ input {
     grid-row: 1 / 3;
   }
 
-  .purchase-history-toggle {
+  .record-history-toggle {
     grid-template-columns: minmax(0, 1fr) 12px;
     gap: 4px 10px;
   }
 
-  .purchase-history-summary {
+  .record-history-summary {
     grid-column: 1;
     grid-row: 2;
   }
 
-  .purchase-history-chevron {
+  .record-history-chevron {
     grid-column: 2;
     grid-row: 1 / 3;
   }
 
-  .purchase-form {
+  .record-history-form {
     padding: 18px 0 22px;
   }
 

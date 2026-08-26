@@ -13,6 +13,7 @@ import {
 } from './record-fields.js';
 import { attachServiceHistory } from './service-history.js';
 import { attachPurchaseHistory } from './purchase-history.js';
+import { attachVersionHistory } from './version-history.js';
 import {
   archiveInventoryRecord,
   getRecord,
@@ -49,6 +50,7 @@ import {
   CATEGORY_ORDER,
   DOCUMENT_FIELDS,
   MAINTENANCE_SECTION_TITLE,
+  SOFTWARE_VERSION_SECTION_TITLE,
   getCategorySchema,
   getVisibleSections,
   readPath,
@@ -736,6 +738,11 @@ function renderRecord(category, record) {
       }]));
     }
   } else if (category === 'software') {
+    attachVersionHistory(
+      sectionNodes.find((node) => node.dataset.sectionTitle === SOFTWARE_VERSION_SECTION_TITLE),
+      record,
+      { confirmAction }
+    );
     sectionNodes.push(createRelationshipSection(
       'Linked equipment',
       'equipment',

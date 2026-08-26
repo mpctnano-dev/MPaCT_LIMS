@@ -384,6 +384,89 @@ export async function deleteConsumablePurchase(purchaseHistoryId, expectedUpdate
   );
 }
 
+export async function loadSoftwareVersionHistory(softwareId, cursor = null) {
+  if (!softwareId) throw new Error('The version history request is invalid.');
+
+  const { data, error } = await supabase
+    .rpc('get_software_version_history_v1', {
+      p_software_id: softwareId,
+      p_before_date: cursor?.before_date ?? null,
+      p_before_id: cursor?.before_id ?? null,
+    })
+    .abortSignal(AbortSignal.timeout(INVENTORY_MUTATION_TIMEOUT_MS));
+  if (error) throw publicDatabaseError('Unable to load version history', error);
+
+  applySoftwareVersionSummary(softwareId, data?.version_summary);
+  return data;
+}
+
+export async function saveSoftwareVersion(softwareId, clientRequestId, record) {
+  if (
+    !softwareId
+    || !clientRequestId
+    || record == null
+    || typeof record !== 'object'
+    || Array.isArray(record)
+  ) {
+    throw new Error('The version save request is invalid.');
+  }
+
+  const data = await executeInventoryMutation(
+    supabase.rpc('save_software_version_v1', {
+      p_software_id: softwareId,
+      p_client_request_id: clientRequestId,
+      p_record: record,
+    }),
+    'Unable to save this version',
+    { draftPreserved: true }
+  );
+
+  applySoftwareVersionSummary(softwareId, data?.version_summary);
+  return data;
+}
+
+export async function updateSoftwareVersion(softwareVersionId, expectedUpdatedAt, record) {
+  if (
+    !softwareVersionId
+    || !expectedUpdatedAt
+    || record == null
+    || typeof record !== 'object'
+    || Array.isArray(record)
+  ) {
+    throw new Error('The version update request is invalid.');
+  }
+
+  const data = await executeInventoryMutation(
+    supabase.rpc('update_software_version_v1', {
+      p_software_version_id: softwareVersionId,
+      p_expected_updated_at: expectedUpdatedAt,
+      p_record: record,
+    }),
+    'Unable to update this version',
+    { draftPreserved: true }
+  );
+
+  applySoftwareVersionSummary(data?.version?.software_id, data?.version_summary);
+  return data;
+}
+
+export async function deleteSoftwareVersion(softwareVersionId, expectedUpdatedAt) {
+  if (!softwareVersionId || !expectedUpdatedAt) {
+    throw new Error('The version deletion request is invalid.');
+  }
+
+  const data = await executeInventoryMutation(
+    supabase.rpc('delete_software_version_v1', {
+      p_software_version_id: softwareVersionId,
+      p_expected_updated_at: expectedUpdatedAt,
+    }),
+    'Unable to delete this version'
+  );
+
+  applySoftwareVersionSummary(data?.software_id, data?.version_summary);
+  return data;
+}
+
 export async function loadBookingEquipment() {
   const data = await executeAppointmentRequest(
     supabase.rpc('get_booking_equipment_v1'),
@@ -499,6 +582,13 @@ function applyServiceSummary(equipmentId, summary) {
   if (!equipmentId || summary == null || typeof summary !== 'object') return;
   const record = getRecord('equipment', equipmentId);
   if (record) record.service_summary = summary;
+}
+
+// Writes the version rollup back onto the cached software record.
+function applySoftwareVersionSummary(softwareId, summary) {
+  if (!softwareId || summary == null || typeof summary !== 'object') return;
+  const record = getRecord('software', softwareId);
+  if (record) record.version_summary = summary;
 }
 
 export function getTheme() {
@@ -829,23 +919,27 @@ function inventoryMutationError(action, error, { draftPreserved = false } = {}) 
     if (/document line has already been recorded/i.test(detail)) {
       message = 'This document line is already recorded for this consumable.';
     } else {
-      const sourceRecordMutation = /source record/i.test(action);
-      const sourceConflictMessage = draftPreserved
-        ? 'This source record changed after you opened it. Your draft is still here. Reload the records before saving again.'
-        : 'This source record changed after you opened it. Reload the records and try again.';
-      const sourceSerializationMessage = draftPreserved
-        ? 'This source record changed while it was being saved. Your draft is still here. Reload the records and try again.'
-        : 'This source record changed while it was being deleted. Reload the records and try again.';
+      // Names the row the write targeted, so a stale source record or version
+      // is not reported as a stale inventory item.
+      const historyNoun = /source record/i.test(action)
+        ? 'source record'
+        : /version/i.test(action) ? 'version' : null;
+      const historyConflictMessage = draftPreserved
+        ? `This ${historyNoun} changed after you opened it. Your draft is still here. Reload the records before saving again.`
+        : `This ${historyNoun} changed after you opened it. Reload the records and try again.`;
+      const historySerializationMessage = draftPreserved
+        ? `This ${historyNoun} changed while it was being saved. Your draft is still here. Reload the records and try again.`
+        : `This ${historyNoun} changed while it was being deleted. Reload the records and try again.`;
       const messages = {
-        'PT409': sourceRecordMutation
-          ? sourceConflictMessage
+        'PT409': historyNoun
+          ? historyConflictMessage
           : 'This item changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
-        '40001': sourceRecordMutation
-          ? sourceSerializationMessage
+        '40001': historyNoun
+          ? historySerializationMessage
           : 'This item changed after you opened it. Your draft is still here. Refresh the inventory before saving again.',
         '42501': 'Your account no longer has permission to change inventory items.',
-        'P0002': sourceRecordMutation
-          ? 'This source record is no longer available.'
+        'P0002': historyNoun
+          ? `This ${historyNoun} is no longer available.`
           : 'This item is no longer in the active inventory.',
         '23503': 'One of the selected related items is no longer available.',
         '23505': 'One of the selected accessories is assigned to different equipment.',

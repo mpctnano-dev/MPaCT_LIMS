@@ -246,11 +246,20 @@ const softwareSections = [
     ],
   },
   {
-    title: 'License & purchasing',
+    title: 'License & quantity',
     fields: [
       field('Vendor', 'vendor_id', 'vendor'),
       field('License term', 'license_term', 'text', { maxLength: 120 }),
-      field('Seats', 'seat_count', 'number', { step: '1', integer: true }),
+      field('Quantity', 'quantity', 'number', {
+        step: '1',
+        integer: true,
+        help: 'How many of this license the lab holds.',
+      }),
+      field('Seats', 'seat_count', 'number', {
+        step: '1',
+        integer: true,
+        help: 'How many people one license covers.',
+      }),
       field('Purchase order', 'purchase_order', 'text', { maxLength: 100 }),
       field('Price', 'price', 'number', { step: '0.01' }),
     ],

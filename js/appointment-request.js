@@ -208,6 +208,9 @@ function renderRequester(request) {
 function renderTechnical(request) {
   const container = document.getElementById('request-technical');
   const rows = [detailRow('Sample or specimen', request.sample_description, true)];
+  if (Array.isArray(request.operating_modes) && request.operating_modes.length) {
+    rows.push(detailRow('Operating modes', request.operating_modes));
+  }
   rows.push(...objectRows(request.technical_details));
   container.replaceChildren(...rows);
   document.getElementById('request-technical-section').hidden = request.request_type === 'course';
